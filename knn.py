@@ -13,9 +13,7 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import StandardScaler
 
 #Import Data from other files
-from main import (
-    
-)
+from main import df
 
 
 #Load Data returns a dictionary

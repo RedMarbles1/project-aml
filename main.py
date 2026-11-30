@@ -1,5 +1,10 @@
 #Your file converted to .py @STAN
 
+#TO DO
+#Get all functions to the top, create a main run fucntion then call that.
+#Import all three different models, then run them
+#WHat needs doing after?
+
 %pip install soundfile
 %pip install huggingface_hub
 %pip install datasets
@@ -139,22 +144,27 @@ def plot_waveform(audio, sr, title) :
 
 plot_waveform(x, sr, "Clean waveform")
 
+#--------------------------------------------------------
+#Part 2
+
 # Experimenting with different distortion techniques and how they effect waveform
 
 # First effect is 'Distortion'
 # From testing I would use drive as 30, 40 and 50 for light, medium, heavy distortion
+dist_sett = [30, 40, 50]
 
-distortion = Distortion(drive_db=50)
-
-board = Pedalboard([
-    distortion
-])
-
-distortion_audio = board(x, sr)
-print("Distorted audio")
-display(IPython.display.Audio(distortion_audio, rate=sr))
-
-plot_waveform(distortion_audio, sr, "Distorted waveform")
+def distortion_algo:
+    distortion = Distortion(drive_db=dist_sett[2])
+    
+    board = Pedalboard([
+        distortion
+    ])
+    
+    distortion_audio = board(x, sr)
+    print("Distorted audio")
+    display(IPython.display.Audio(distortion_audio, rate=sr))
+    
+    plot_waveform(distortion_audio, sr, "Distorted waveform")
 
 
 
@@ -322,11 +332,19 @@ x = apply_distortions(train_data)
 #Part 6
 
 # This cell is for feature extraction
-
+def label_list_create(labels)
+    label_list = {}
+    count = 0
+    for label in labels:
+        label_list[label] = count
+        count+= 1
+    return label_list
 # Define function to extract each feature using librosa
 
 def extract_features(x, sr):
     x = np.asarray(x, dtype=np.float32)
+
+    label_map = {'clean':0,'distortion':1}
 
     centroid = librosa.feature.spectral_centroid(y=x, sr=sr)
     bandwidth = librosa.feature.spectral_bandwidth(y=x, sr=sr)

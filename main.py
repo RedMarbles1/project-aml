@@ -1,4 +1,3 @@
-
 import soundfile as sf
 import IPython
 import numpy as np
@@ -23,7 +22,8 @@ np.random.seed(42)
 
 import logistic_regression as LR
 import knn
-#CNN
+#import cnn
+import data_extraction as de
 
 #To DO:
 #Modularise
@@ -33,6 +33,74 @@ import knn
 
 # -------------- This is for data loading and inspecting the dataset
 #I've moved this to a new file 'data_extraction'
+
+
+
+
+# ----------  Scale the data and apply dummy classifier
+def dummy_classifier():
+
+    scaler = sklearn.preprocessing.StandardScaler()
+    scaler.fit(X_train)
+    X_train_sc = scaler.transform(X_train)
+    X_test_sc = scaler.transform(X_test)
+    X_val_sc = scaler.transform(X_val)
+    
+    # Dummy classifier
+    dummy_clf = DummyClassifier(strategy="most_frequent")
+    dummy_clf.fit(X_train_sc, y_train)
+    
+    y_val_pred = dummy_clf.predict(X_val_sc)
+    val_score = dummy_clf.score(X_val_sc, y_val)
+    
+    y_test_pred = dummy_clf.predict(X_test_sc)
+    test_score = dummy_clf.score(X_test_sc, y_test)
+    
+    print(f"Validation accuracy with dummy classifier: {100*round(val_score, 2)}%")
+    print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
+    print()
+
+    return null
+
+
+def run_main():
+    combined_files = de.get_data()
+    de.inspect_data(data)
+    dataset, clip_durations = de.split_audio(combined_files)
+    de.display_example(dataset)
+    classes = de.label_data(train_data)
+    train_data, val_data, test_data = de.train_split_train_val_data()
+    
+    X_train, y_train, train_file_id_list = de.process_data(train_data, sr)
+    X_val, y_val, val_file_id_list = de.process_data(val_data, sr)
+    X_test, y_test, test_file_id_list = de.process_data(test_data, sr)
+
+    print(f'X_train contains {X_train.shape[0]} data examples, and {X_train.shape[1]} features')
+    print(f'X_val contains {X_val.shape[0]} data examples, and {X_val.shape[1]} features')
+    print(f'X_test contains {X_test.shape[0]} data examples, and {X_test.shape[1]} features')
+
+    train_data = de.apply_distortions(train_data)
+    val_data = de.apply_distortions(val_data)
+    test_data = de.apply_distortions(test_data)
+
+    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
+    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
+    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
+    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
+    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
+
+    feature_names = ['mean_centroid', 'std_centroid','mean_bandwidth', 'std_bandwidth','mean_rolloff', 'std_rolloff','mean_flatness', 'std_flatness','mean_contrast', 'std_contrast','mean_zcr', 'std_zcr','mean_rms', 'std_rms',]
+    
+    df = pd.DataFrame(X_train, columns = feature_names)
+    
+    df.head()
+
+    dummy_classifier()
+    knn.run_knn()
+    LR.run_lr()
+    
+
+
 """
 # The dataset was already split into test train and val, but we want to do this ourselves
 def get_data():
@@ -468,67 +536,6 @@ def plot_features(X_train, y_train, feature_x, feature_y,
     plt.legend()
     plt.show()
 """
-plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-
-
-# ----------  Scale the data and apply dummy classifier
-def dummy_classifier():
-
-    scaler = sklearn.preprocessing.StandardScaler()
-    scaler.fit(X_train)
-    X_train_sc = scaler.transform(X_train)
-    X_test_sc = scaler.transform(X_test)
-    X_val_sc = scaler.transform(X_val)
-    
-    # Dummy classifier
-    dummy_clf = DummyClassifier(strategy="most_frequent")
-    dummy_clf.fit(X_train_sc, y_train)
-    
-    y_val_pred = dummy_clf.predict(X_val_sc)
-    val_score = dummy_clf.score(X_val_sc, y_val)
-    
-    y_test_pred = dummy_clf.predict(X_test_sc)
-    test_score = dummy_clf.score(X_test_sc, y_test)
-    
-    print(f"Validation accuracy with dummy classifier: {100*round(val_score, 2)}%")
-    print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
-    print()
-
-    return null
-
-
-def run_main():
-    combined_files = get_data()
-    inspect_data(data)
-    dataset, clip_durations = split_audio(combined_files)
-    display_example(dataset)
-    classes = label_data(train_data)
-    train_data, val_data, test_data = train_split_train_val_data()
-    
-    X_train, y_train, train_file_id_list = process_data(train_data, sr)
-    X_val, y_val, val_file_id_list = process_data(val_data, sr)
-    X_test, y_test, test_file_id_list = process_data(test_data, sr)
-    
-    print(f'X_train contains {X_train.shape[0]} data examples, and {X_train.shape[1]} features')
-    print(f'X_val contains {X_val.shape[0]} data examples, and {X_val.shape[1]} features')
-    print(f'X_test contains {X_test.shape[0]} data examples, and {X_test.shape[1]} features')
-
-    feature_names = ['mean_centroid', 'std_centroid','mean_bandwidth', 'std_bandwidth','mean_rolloff', 'std_rolloff','mean_flatness', 'std_flatness','mean_contrast', 'std_contrast','mean_zcr', 'std_zcr','mean_rms', 'std_rms',]
-    
-    df = pd.DataFrame(X_train, columns = feature_names)
-    
-    df.head()
-
-    dummy_classifier()
-    knn.run_knn()
-    LR.run_lr()
-    train_data = apply_distortions(train_data)
-val_data = apply_distortions(val_data)
-test_data = apply_distortions(test_data)
 
 
     

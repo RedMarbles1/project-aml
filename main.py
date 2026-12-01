@@ -24,6 +24,7 @@ import logistic_regression as LR
 import knn
 #import cnn
 import data_extraction as de
+import dummy as dum
 
 #To DO:
 #Modularise
@@ -38,29 +39,6 @@ import data_extraction as de
 
 
 # ----------  Scale the data and apply dummy classifier
-def dummy_classifier():
-
-    scaler = sklearn.preprocessing.StandardScaler()
-    scaler.fit(X_train)
-    X_train_sc = scaler.transform(X_train)
-    X_test_sc = scaler.transform(X_test)
-    X_val_sc = scaler.transform(X_val)
-    
-    # Dummy classifier
-    dummy_clf = DummyClassifier(strategy="most_frequent")
-    dummy_clf.fit(X_train_sc, y_train)
-    
-    y_val_pred = dummy_clf.predict(X_val_sc)
-    val_score = dummy_clf.score(X_val_sc, y_val)
-    
-    y_test_pred = dummy_clf.predict(X_test_sc)
-    test_score = dummy_clf.score(X_test_sc, y_test)
-    
-    print(f"Validation accuracy with dummy classifier: {100*round(val_score, 2)}%")
-    print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
-    print()
-
-    return null
 
 
 def run_main():
@@ -95,11 +73,38 @@ def run_main():
     
     df.head()
 
-    dummy_classifier()
+    dum.dummy_classifier()
     knn.run_knn()
     LR.run_lr()
-    
 
+run_main()
+
+#put dummy_classifier in it's own file too.
+"""
+def dummy_classifier():
+
+    scaler = sklearn.preprocessing.StandardScaler()
+    scaler.fit(X_train)
+    X_train_sc = scaler.transform(X_train)
+    X_test_sc = scaler.transform(X_test)
+    X_val_sc = scaler.transform(X_val)
+    
+    # Dummy classifier
+    dummy_clf = DummyClassifier(strategy="most_frequent")
+    dummy_clf.fit(X_train_sc, y_train)
+    
+    y_val_pred = dummy_clf.predict(X_val_sc)
+    val_score = dummy_clf.score(X_val_sc, y_val)
+    
+    y_test_pred = dummy_clf.predict(X_test_sc)
+    test_score = dummy_clf.score(X_test_sc, y_test)
+    
+    print(f"Validation accuracy with dummy classifier: {100*round(val_score, 2)}%")
+    print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
+    print()
+
+    return null
+"""
 
 """
 # The dataset was already split into test train and val, but we want to do this ourselves

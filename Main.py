@@ -27,44 +27,50 @@ import Logistic_regression.py as LR
 # -------------- This is for data loading and inspecting the dataset
 
 # The dataset was already split into test train and val, but we want to do this ourselves
-dataset_path = "guitar_jam"
+def get_data():
+    dataset_path = "guitar_jam"
 
-train_files = glob(join(dataset_path, "train", "*.wav"))
-test_files = glob(join(dataset_path, "test", "*.wav"))
-val_files = glob(join(dataset_path, "val", "*.wav"))
+    train_files = glob(join(dataset_path, "train", "*.wav"))
+    test_files = glob(join(dataset_path, "test", "*.wav"))
+    val_files = glob(join(dataset_path, "val", "*.wav"))
 
-# Combine all file paths into one list
-combined_files = train_files + test_files + val_files
+    # Combine all file paths into one list
+    combined_files = train_files + test_files + val_files
+    return combined_files
 
-# Inspect sample rates 
-sample_rates = []
+def inspect_data(combined_files):
+    # Inspect sample rates 
+    sample_rates = []
+    
+    for file_path in combined_files:
+        info = sf.info(file_path)
+        sample_rates.append(info.samplerate)
+    
+    print("Unique sample rates:", np.unique(sample_rates))
+    print("Total number of recordings:", len(combined_files))
+    print()
+    
+    # Inspect duration of files
+    
+    durations = []
+    
+    for file_path in combined_files:
+        info = sf.info(file_path)
+        durations.append(info.duration)
+    
+    print(f"Minimum duration: {np.min(durations):.2f} seconds")
+    print(f"Maximum duration: {np.max(durations):.2f} seconds")
+    print(f"Mean duration: {np.mean(durations):.2f} seconds")
+    print()
+    
+    plt.hist(durations, bins=30)
+    plt.xlabel('Length in Seconds')
+    plt.ylabel('Number of occurrences')
+    
+    # Audio clips are of varied lengths so we should split to make them the same length
 
-for file_path in combined_files:
-    info = sf.info(file_path)
-    sample_rates.append(info.samplerate)
-
-print("Unique sample rates:", np.unique(sample_rates))
-print("Total number of recordings:", len(combined_files))
-print()
-
-# Inspect duration of files
-
-durations = []
-
-for file_path in combined_files:
-    info = sf.info(file_path)
-    durations.append(info.duration)
-
-print(f"Minimum duration: {np.min(durations):.2f} seconds")
-print(f"Maximum duration: {np.max(durations):.2f} seconds")
-print(f"Mean duration: {np.mean(durations):.2f} seconds")
-print()
-
-plt.hist(durations, bins=30)
-plt.xlabel('Length in Seconds')
-plt.ylabel('Number of occurrences')
-
-# Audio clips are of varied lengths so we should split to make them the same length
+data = get_data()
+inspect_data(data)
 
 def audio_splitter(audio_array, sample_rate):
 

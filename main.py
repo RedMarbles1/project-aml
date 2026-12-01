@@ -297,6 +297,7 @@ from sklearn.model_selection import train_test_split
 def split_train_val_data():
     train_data, temp_data = train_test_split(dataset,test_size=0.30, random_state=42,shuffle=True)
     val_data, test_data = train_test_split(  temp_data, test_size=0.50,random_state=42,shuffle=True)
+    return train_data, val_data, test_data
 
 # this function applies distortion to have the dataset
 def apply_distortions(data) :
@@ -386,12 +387,6 @@ def label_data(train_data):
     print(f"instances of bitcrushing: {butt}")
     
     return [distort, clip, butt, heavy, medium, light]
-            
-classes = label_data(train_data)
-
-
-
-
 
 # ---------- This does the feature extraction
 
@@ -444,27 +439,9 @@ def process_data(data, sr):
     return X, label_list, file_id_list
 
 # process all the data!
-X_train, y_train, train_file_id_list = process_data(train_data, sr)
-X_val, y_val, val_file_id_list = process_data(val_data, sr)
-X_test, y_test, test_file_id_list = process_data(test_data, sr)
 
-print(f'X_train contains {X_train.shape[0]} data examples, and {X_train.shape[1]} features')
-print(f'X_val contains {X_val.shape[0]} data examples, and {X_val.shape[1]} features')
-print(f'X_test contains {X_test.shape[0]} data examples, and {X_test.shape[1]} features')
 
-feature_names = [
-    'mean_centroid', 'std_centroid',
-    'mean_bandwidth', 'std_bandwidth',
-    'mean_rolloff', 'std_rolloff',
-    'mean_flatness', 'std_flatness',
-    'mean_contrast', 'std_contrast',
-    'mean_zcr', 'std_zcr',
-    'mean_rms', 'std_rms',
-]
 
-df = pd.DataFrame(X_train, columns = feature_names)
-
-df.head()
 
 # this is just a function to plot the features of distorted against undistorted
 # we can use this where relevant to investigate which features are important
@@ -501,26 +478,29 @@ plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
 
 
 # ----------  Scale the data and apply dummy classifier
+def dummy_classifier():
 
-scaler = sklearn.preprocessing.StandardScaler()
-scaler.fit(X_train)
-X_train_sc = scaler.transform(X_train)
-X_test_sc = scaler.transform(X_test)
-X_val_sc = scaler.transform(X_val)
+    scaler = sklearn.preprocessing.StandardScaler()
+    scaler.fit(X_train)
+    X_train_sc = scaler.transform(X_train)
+    X_test_sc = scaler.transform(X_test)
+    X_val_sc = scaler.transform(X_val)
+    
+    # Dummy classifier
+    dummy_clf = DummyClassifier(strategy="most_frequent")
+    dummy_clf.fit(X_train_sc, y_train)
+    
+    y_val_pred = dummy_clf.predict(X_val_sc)
+    val_score = dummy_clf.score(X_val_sc, y_val)
+    
+    y_test_pred = dummy_clf.predict(X_test_sc)
+    test_score = dummy_clf.score(X_test_sc, y_test)
+    
+    print(f"Validation accuracy with dummy classifier: {100*round(val_score, 2)}%")
+    print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
+    print()
 
-# Dummy classifier
-dummy_clf = DummyClassifier(strategy="most_frequent")
-dummy_clf.fit(X_train_sc, y_train)
-
-y_val_pred = dummy_clf.predict(X_val_sc)
-val_score = dummy_clf.score(X_val_sc, y_val)
-
-y_test_pred = dummy_clf.predict(X_test_sc)
-test_score = dummy_clf.score(X_test_sc, y_test)
-
-print(f"Validation accuracy with dummy classifier: {100*round(val_score, 2)}%")
-print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
-print()
+    return null
 
 
 def run_main():
@@ -528,8 +508,24 @@ def run_main():
     inspect_data(data)
     dataset, clip_durations = split_audio(combined_files)
     display_example(dataset)
-    split_train_val_data()
+    classes = label_data(train_data)
+    train_data, val_data, test_data = train_split_train_val_data()
+    
+    X_train, y_train, train_file_id_list = process_data(train_data, sr)
+    X_val, y_val, val_file_id_list = process_data(val_data, sr)
+    X_test, y_test, test_file_id_list = process_data(test_data, sr)
+    
+    print(f'X_train contains {X_train.shape[0]} data examples, and {X_train.shape[1]} features')
+    print(f'X_val contains {X_val.shape[0]} data examples, and {X_val.shape[1]} features')
+    print(f'X_test contains {X_test.shape[0]} data examples, and {X_test.shape[1]} features')
 
+    feature_names = ['mean_centroid', 'std_centroid','mean_bandwidth', 'std_bandwidth','mean_rolloff', 'std_rolloff','mean_flatness', 'std_flatness','mean_contrast', 'std_contrast','mean_zcr', 'std_zcr','mean_rms', 'std_rms',]
+    
+    df = pd.DataFrame(X_train, columns = feature_names)
+    
+    df.head()
+
+    dummy_classifier()
     knn.run_knn()
     LR.run_lr()
 

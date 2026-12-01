@@ -22,7 +22,7 @@ from sklearn.dummy import DummyClassifier
 np.random.seed(42)
 
 import logistic_regression as LR
-import knn as knn
+import knn
 #CNN
 
 #To DO:
@@ -76,8 +76,7 @@ def inspect_data(combined_files):
     
     # Audio clips are of varied lengths so we should split to make them the same length
 
-combined_files = get_data()
-inspect_data(data)
+
 
 def audio_splitter(audio_array, sample_rate):
 
@@ -136,7 +135,7 @@ def split_audio(combined_files):
     return dataset, clip_durations
 
 
-dataset, clip_durations = split_audio(combined_files)
+
 
 def display_example(dataset):
     # Give an example of a random clip
@@ -156,7 +155,6 @@ def plot_waveform(audio, sr, title) :
     plt.tight_layout()
     plt.show()
     
-display_example(dataset)
 
 # ------------- This is just experimenting with different distortion techniques and how they effect waveform
 
@@ -296,19 +294,9 @@ def apply_bit_crushing(x, sr, strength) :
 
 from sklearn.model_selection import train_test_split
 
-train_data, temp_data = train_test_split(
-    dataset,
-    test_size=0.30,
-    random_state=42,
-    shuffle=True
-)
-
-val_data, test_data = train_test_split(
-    temp_data,
-    test_size=0.50,
-    random_state=42,
-    shuffle=True
-)
+def split_train_val_data():
+    train_data, temp_data = train_test_split(dataset,test_size=0.30, random_state=42,shuffle=True)
+    val_data, test_data = train_test_split(  temp_data, test_size=0.50,random_state=42,shuffle=True)
 
 # this function applies distortion to have the dataset
 def apply_distortions(data) :
@@ -535,3 +523,14 @@ print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
 print()
 
 
+def run_main():
+    combined_files = get_data()
+    inspect_data(data)
+    dataset, clip_durations = split_audio(combined_files)
+    display_example(dataset)
+    split_train_val_data()
+
+    knn.run_knn()
+    LR.run_lr()
+
+    

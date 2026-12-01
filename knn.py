@@ -22,14 +22,14 @@ from main import df
 from sklearn.metrics import accuracy_score, confusion_matrix
 from sklearn.neighbors import KNeighborsClassifier
 
-
+#This has to be done three times. - one for each held out modal
+#AFter I expect all the results to be added to a file
+held_out_modal = ['clipping','asymmetric','distortion']
 
 
 #What exact data do we need?
 #scaling the features
 K_VALUES = [1, 3, 5, 9, 15, 25, 51]
-WEIGHTS = ["uniform", "distance"]
-SELECTED_FILE = "results/knn_selected.csv"
 
 #Fit the data:
 StandardScaler().fit(X_train)
@@ -98,6 +98,8 @@ plt.show()
 k_values = [1, 3, 5, 9, 15, 21] #k values to test.
 knn_models = {} #
 knn_validation_accs = {}
+
+
 
 for k in k_values:
     knn = KNeighborsClassifier(n_neighbors=k) #Initilise the modal object.

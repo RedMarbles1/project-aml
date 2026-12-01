@@ -32,7 +32,8 @@ import knn
 
 
 # -------------- This is for data loading and inspecting the dataset
-
+#I've moved this to a new file 'data_extraction'
+"""
 # The dataset was already split into test train and val, but we want to do this ourselves
 def get_data():
     dataset_path = "guitar_jam"
@@ -344,9 +345,6 @@ def apply_distortions(data) :
 
 # apply distortions to train val and test data
 
-train_data = apply_distortions(train_data)
-val_data = apply_distortions(val_data)
-test_data = apply_distortions(test_data)
 
 # this last part is just to illustrate that the way the function chooses what class of distortion to apply needs changing
 # we can delete this once its done
@@ -469,7 +467,7 @@ def plot_features(X_train, y_train, feature_x, feature_y,
     plt.grid()
     plt.legend()
     plt.show()
-
+"""
 plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
 plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
 plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
@@ -528,5 +526,9 @@ def run_main():
     dummy_classifier()
     knn.run_knn()
     LR.run_lr()
+    train_data = apply_distortions(train_data)
+val_data = apply_distortions(val_data)
+test_data = apply_distortions(test_data)
+
 
     

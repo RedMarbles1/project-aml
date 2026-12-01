@@ -1,0 +1,13 @@
+
+soundfile
+ipython
+numpy
+matplotlib
+pandas
+scikit-learn
+torch
+torchcodec
+datasets
+tqdm
+pedalboard
+librosa

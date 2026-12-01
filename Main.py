@@ -21,7 +21,7 @@ import random
 from sklearn.dummy import DummyClassifier
 np.random.seed(42)
 
-
+import Logistic_regression.py as LR
 
 
 # -------------- This is for data loading and inspecting the dataset

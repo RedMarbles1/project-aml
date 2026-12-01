@@ -21,8 +21,8 @@ import random
 from sklearn.dummy import DummyClassifier
 np.random.seed(42)
 
-import Logistic_regression.py as LR
-import knn.py as knn
+import logistic_regression as LR
+import knn as knn
 #CNN
 
 #To DO:

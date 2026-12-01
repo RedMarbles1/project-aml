@@ -22,6 +22,13 @@ from sklearn.dummy import DummyClassifier
 np.random.seed(42)
 
 import Logistic_regression.py as LR
+import knn.py as knn
+#CNN
+
+#To DO:
+#Modularise
+#DISPLAY EXAMPLE CLIP: make it a random numebr?
+
 
 
 # -------------- This is for data loading and inspecting the dataset
@@ -69,12 +76,12 @@ def inspect_data(combined_files):
     
     # Audio clips are of varied lengths so we should split to make them the same length
 
-data = get_data()
+combined_files = get_data()
 inspect_data(data)
 
 def audio_splitter(audio_array, sample_rate):
 
-    samples_per_clip = int(sample_rate * 5)
+    samples_per_clip = int(sample_rate * 4.99)
 
     num_clips = len(audio_array) // samples_per_clip
 
@@ -93,41 +100,51 @@ def audio_splitter(audio_array, sample_rate):
 
     return split_audio
 
-dataset = []
-i = 0
 
-for sample in combined_files:
+def split_audio(combined_files):
+    dataset = []
+    i = 0
+    
+    for sample in combined_files:
+    
+        # Load audio
+        audio_array, sr = sf.read(sample)
+    
+        # Split into 5-second clips
+        clips = audio_splitter(audio_array, sr)
+        # Keep original file name in case needed
+        filename = sample.split(os.sep)[2]
+    
+        for clip in clips:
+            dataset.append({
+                "audio": clip,
+                "filename": filename,
+                "clip_number": i
+            })
+    
+            i += 1
 
-    # Load audio
-    audio_array, sr = sf.read(sample)
+    # Calculate duration of every processed clip
+    clip_durations = []
 
-    # Split into 5-second clips
-    clips = audio_splitter(audio_array, sr)
-    # Keep original file name in case needed
-    filename = sample.split(os.sep)[2]
+    for clip in dataset:
+        duration = len(clip) / sr
+        clip_durations.append(duration)
+        
+    print("Total 5-second clips:", len(dataset))  
 
-    for clip in clips:
-        dataset.append({
-            "audio": clip,
-            "filename": filename,
-            "clip_number": i
-        })
+    return dataset, clip_durations
 
-        i += 1
 
-print("Total 5-second clips:", len(dataset))  
+dataset, clip_durations = split_audio(combined_files)
 
-# Calculate duration of every processed clip
-clip_durations = []
+def display_example(dataset):
+    # Give an example of a random clip
+    x = dataset[678]["audio"]
+    display(IPython.display.Audio(data = x, rate=sr))
+    plot_waveform(x, sr, "Clean waveform")
 
-for clip in dataset:
-    duration = len(clip) / sr
-    clip_durations.append(duration)
-
-# Give an example of a random clip
-x = dataset[678]["audio"]
-display(IPython.display.Audio(data = x, rate=sr))
-
+    
 def plot_waveform(audio, sr, title) :
     t = np.linspace(0, len(audio)/sr, num=len(audio))
     plt.figure(figsize=(7, 2.5))
@@ -138,9 +155,8 @@ def plot_waveform(audio, sr, title) :
     plt.grid(alpha=0.3)
     plt.tight_layout()
     plt.show()
-
-plot_waveform(x, sr, "Clean waveform")
-
+    
+display_example(dataset)
 
 # ------------- This is just experimenting with different distortion techniques and how they effect waveform
 
@@ -149,62 +165,66 @@ plot_waveform(x, sr, "Clean waveform")
 # First effect is 'Distortion'
 # From testing I would use drive as 30, 40 and 50 for light, medium, heavy distortion
 
-distortion = Distortion(drive_db=50)
+def example_proccessing()
 
-board = Pedalboard([
-    distortion
-])
-
-distortion_audio = board(x, sr)
-print("Distorted audio")
-display(IPython.display.Audio(distortion_audio, rate=sr))
-
-plot_waveform(distortion_audio, sr, "Distorted waveform")
-
-
-
-# The second effect is 'Clipping'
-# I would use the threshold as -30, -40, -50
-
-clipping = Clipping(threshold_db=-50)
-
-# Create an effects chain
-board = Pedalboard([
-    clipping
-])
-
-clipped_audio = board(x, sr)
-print("Clipped audio")
-display(IPython.display.Audio(data = clipped_audio, rate=sr))
-
-plot_waveform(clipped_audio, sr, "Clipped waveform")
-
-
-
-# Ive kept bitcrushing in for now so the code runs, but we need to change this to our algorithm
-
-
-# The third effect is 'Bitcrushing'
-# I'd use bit depth 7, 5.5, 4 for light, medium, heavy
-
-bitcrushing = Bitcrush(bit_depth=4)
-
-board = Pedalboard([
-    bitcrushing
-])
-
-bitcrushed_audio = board(x, sr)
-print("Bitcrushed audio")
-display(IPython.display.Audio(data = bitcrushed_audio, rate=sr))
-
-plot_waveform(bitcrushed_audio, sr, "Bitcrushed Waveform")
-
+    distortion = Distortion(drive_db=50)
+    
+    board = Pedalboard([
+        distortion
+    ])
+    
+    distortion_audio = board(x, sr)
+    print("Distorted audio")
+    display(IPython.display.Audio(distortion_audio, rate=sr))
+    
+    plot_waveform(distortion_audio, sr, "Distorted waveform")
+    
+    
+    
+    # The second effect is 'Clipping'
+    # I would use the threshold as -30, -40, -50
+    
+    clipping = Clipping(threshold_db=-50)
+    
+    # Create an effects chain
+    board = Pedalboard([
+        clipping
+    ])
+    
+    clipped_audio = board(x, sr)
+    print("Clipped audio")
+    display(IPython.display.Audio(data = clipped_audio, rate=sr))
+    
+    plot_waveform(clipped_audio, sr, "Clipped waveform")
+    
+    
+    
+    # Ive kept bitcrushing in for now so the code runs, but we need to change this to our algorithm
+    
+    
+    # The third effect is 'Bitcrushing'
+    # I'd use bit depth 7, 5.5, 4 for light, medium, heavy
+    
+    bitcrushing = Bitcrush(bit_depth=4)
+    
+    board = Pedalboard([
+        bitcrushing
+    ])
+    
+    bitcrushed_audio = board(x, sr)
+    print("Bitcrushed audio")
+    display(IPython.display.Audio(data = bitcrushed_audio, rate=sr))
+    
+    plot_waveform(bitcrushed_audio, sr, "Bitcrushed Waveform")
+    
+    
+    
+    
 
 
 # ------------- This defines different strengths of distortion
-
-# First effect is 'Distortion'
-
+    
+    # First effect is 'Distortion'
 
 def apply_distortion(x, sr, strength) : 
     # Create different strengths
@@ -341,40 +361,48 @@ test_data = apply_distortions(test_data)
 
 # this last part is just to illustrate that the way the function chooses what class of distortion to apply needs changing
 # we can delete this once its done
-distort = 0
-clip= 0
-butt = 0
-heavy = 0
-medium = 0
-light = 0
-
-for i in train_data :
-    if i["label"] == 1 :
-        if i["dist_strength"] == "HEAVY" :
-            heavy += 1
-        elif i["dist_strength"] == "MEDIUM" :
-            medium += 1
-        elif i["dist_strength"] == "LIGHT" :
-            light += 1
-    else :
-        pass
-    if i["label"] == 1 :
-        if i["dist_type"] == "Distortion" :
-            distort += 1
-        elif i["dist_type"] == "Clipping" :
-            clip += 1
-        elif i["dist_type"] == "Bitcrushing" :
-            butt += 1
-    else : 
-        pass
 
 
-print(f"instances of heavy: {heavy}")
-print(f"instances of medium: {medium}")
-print(f"instances of light: {light}")
-print(f"instances distortion: {distort}")
-print(f"instances of clipping: {clip}")
-print(f"instances of bitcrushing: {butt}")
+def label_data(train_data):
+    distort = 0
+    clip= 0
+    butt = 0
+    heavy = 0
+    medium = 0
+    light = 0
+    
+    for i in train_data :
+        if i["label"] == 1 :
+            if i["dist_strength"] == "HEAVY" :
+                heavy += 1
+            elif i["dist_strength"] == "MEDIUM" :
+                medium += 1
+            elif i["dist_strength"] == "LIGHT" :
+                light += 1
+        else :
+            pass
+        if i["label"] == 1 :
+            if i["dist_type"] == "Distortion" :
+                distort += 1
+            elif i["dist_type"] == "Clipping" :
+                clip += 1
+            elif i["dist_type"] == "Bitcrushing" :
+                butt += 1
+        else : 
+            pass
+    print(f"instances of heavy: {heavy}")
+    print(f"instances of medium: {medium}")
+    print(f"instances of light: {light}")
+    print(f"instances distortion: {distort}")
+    print(f"instances of clipping: {clip}")
+    print(f"instances of bitcrushing: {butt}")
+    
+    return [distort, clip, butt, heavy, medium, light]
+            
+classes = label_data(train_data)
+
+
+
 
 
 # ---------- This does the feature extraction

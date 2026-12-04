@@ -1,31 +1,15 @@
-import soundfile as sf
-import IPython
-import numpy as np
-import matplotlib.pyplot as plt
-from glob import glob
-import pickle
-import pandas as pd
 import sklearn
-import torch
-import torchcodec
-from datasets import load_dataset
-from datasets import Audio
-from os.path import join
-import os
-from tqdm import tqdm
-from pedalboard import Pedalboard, Distortion, Clipping, Bitcrush
-from pedalboard.io import AudioFile
-import librosa
-import random
+import numpy as np
 from sklearn.dummy import DummyClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import balanced_accuracy_score
 
 
-def dummy_classifier():
+def dummy_classifier(X_train, y_train, X_val, y_val):
 
     scaler = sklearn.preprocessing.StandardScaler()
     scaler.fit(X_train)
     X_train_sc = scaler.transform(X_train)
-    X_test_sc = scaler.transform(X_test)
     X_val_sc = scaler.transform(X_val)
     
     # Dummy classifier
@@ -34,13 +18,11 @@ def dummy_classifier():
     
     y_val_pred = dummy_clf.predict(X_val_sc)
     val_score = dummy_clf.score(X_val_sc, y_val)
-    
-    y_test_pred = dummy_clf.predict(X_test_sc)
-    test_score = dummy_clf.score(X_test_sc, y_test)
+    val_bal_score = balanced_accuracy_score(y_val,y_val_pred)
     
     print(f"Validation accuracy with dummy classifier: {100*round(val_score, 2)}%")
-    print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
+    print(f"Validation balanced accuracy with dummy classifier: {100*round(val_bal_score, 2)}")
     print()
 
-    return null
+    return dummy_clf, scaler, "most_frequent", val_bal_score
 

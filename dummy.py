@@ -1,5 +1,4 @@
 import sklearn
-import numpy as np
 from sklearn.dummy import DummyClassifier
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import balanced_accuracy_score

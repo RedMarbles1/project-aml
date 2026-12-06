@@ -1,10 +1,20 @@
+import sklearn
+import sklearn.metrics
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import balanced_accuracy_score
 
 # Logistic regression 
-def run_LR():
+def run_LR(X_train, y_train, X_val, y_val):
     from sklearn.linear_model import LogisticRegression
+    # Scale using the training data only
+    scaler = StandardScaler()
+    scaler.fit(X_train)
+    X_train_sc = scaler.transform(X_train)
+    X_val_sc = scaler.transform(X_val)
+    
     # Fit the logistic regression model
     
-    lr_model = sklearn.linear_model.LogisticRegression()
+    lr_model = sklearn.linear_model.LogisticRegression(class_weight="balanced", max_iter = 5000)
     lr_model.fit(X_train_sc, y_train)
     
     # Get accuracies on train test and val
@@ -18,14 +28,12 @@ def run_LR():
     
     print_accuracy(X_train_sc, y_train, "Train")
     
-    print_accuracy(X_test_sc, y_test, "Test")
-    
     print_accuracy(X_val_sc, y_val, "Validation")
     
     
     
     # Use this for further invesetigation on efficiency of model
     lr_val_prob = lr_model.predict_proba(X_val_sc)
-
-    return null
+    val_score = balanced_accuracy_score(y_val, lr_model.predict(X_val_sc))
+    return lr_model, scaler, "C=1 (default)", val_score
 

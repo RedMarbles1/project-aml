@@ -3,7 +3,6 @@ from sklearn.metrics import accuracy_score, balanced_accuracy_score
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import StandardScaler
 import matplotlib.pyplot as plt
-from main import save
 
 
 def run_knn(X_train, y_train, X_val, y_val):
@@ -42,7 +41,9 @@ def run_knn(X_train, y_train, X_val, y_val):
     ax.plot(list(knn_validation_accs), list(knn_validation_accs.values()), marker="o", label="validation")
     ax.plot(list(knn_train_accs), list(knn_train_accs.values()), marker="o", label="train")
     ax.set_xlabel("k"); ax.set_ylabel("balanced accuracy"); ax.legend(); ax.grid(alpha=0.3)
-    save(fig, "knn_k_sweep.png")
+    fig.tight_layout()
+    fig.savefig("results/knn_k_sweep.png", dpi=300)
+    plt.close(fig)
 
     best_k = max(knn_validation_accs, key=knn_validation_accs.get) #Finds the k with it's corresponding value the highest.
     best_knn = knn_models[best_k] #retrives the best k model

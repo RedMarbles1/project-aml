@@ -1,19 +1,12 @@
-""" I did not rewrite this file to work with the new main.py file, so everything will probably be broken.
-    The training will take a long time if you don't either have an nvidia graphics card or a macbook (I hope its faster on macbooks it should be if the implementation is correct
-"""
-
-import copy, json, os, sys, importlib
+import copy
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import torch
 import torch.nn as nn
 from sklearn.metrics import balanced_accuracy_score
 from torch.utils.data import DataLoader, TensorDataset
-sys.path.append("Main.py file (code + examples)")
-main_py = importlib.import_module("main")
 
 
 MODEL = "cnn" 
@@ -36,25 +29,41 @@ class CNN(nn.Module):
     def forward(self, x):
         return self.out(self.pool(self.conv(x))).squeeze(1)
 
+    @torch.no_grad()
+    def predict(self, X):
+        X = torch.as_tensor(X, dtype=torch.float32)
+        if X.ndim == 3:
+            X = X.unsqueeze(1)
+        if X.ndim != 4 or X.shape[1] != 1:
+            raise ValueError("CNN input must have shape (n, 64, frames) or (n, 1, 64, frames)")
 
-def make_loader(X, y, mask, shuffle):
-    mask = torch.as_tensor(mask, dtype=torch.bool)
-    return DataLoader(TensorDataset(X[mask], y[mask]),
-                      batch_size=BATCH_SIZE, shuffle=shuffle)
+        device = next(self.parameters()).device
+        self.eval()
+        probabilities = []
+        for start in range(0, len(X), BATCH_SIZE):
+            batch = X[start:start + BATCH_SIZE].to(device)
+            probabilities.append(torch.sigmoid(self(batch)).cpu().numpy())
+        return (np.concatenate(probabilities) >= 0.5).astype(int)
+
+
+def make_loader(X, y, shuffle):
+    return DataLoader(TensorDataset(X, y), batch_size=BATCH_SIZE, shuffle=shuffle)
 
 @torch.no_grad()
-def predict(model, X, y, mask, device):
+def predict_proba(model, X, device):
     model.eval()
     chunks = []
-    for x_batch, _ in make_loader(X, y, mask, False):
+    for (x_batch,) in DataLoader(TensorDataset(X), batch_size=BATCH_SIZE):
         chunks.append(torch.sigmoid(model(x_batch.to(device))).cpu().numpy())
     return np.concatenate(chunks)
 
-def fit(X, y, data, train_mask, val_mask, learning_rate, epochs, device):
+def fit(X_train, y_train, X_val, y_val, learning_rate, epochs, device):
 
-    torch.manual_seed(main_py.RANDOM_SEED)
-    labels = data["y"][train_mask]
-    n_clean, n_dist = int((labels == 0).sum()), int((labels == 1).sum())
+    torch.manual_seed(42)
+    n_clean = int((y_train == 0).sum())
+    n_dist = int((y_train == 1).sum())
+    if n_clean == 0 or n_dist == 0:
+        raise ValueError("CNN training requires both clean and distorted examples")
 
     # Initialise loss function. Used BCEWithLogitsLoss because this is a binary classificaiton problem
     # pos_weight changes the weight of the distorted examples by 1/6x to counteract the 6x distorted data we have
@@ -64,7 +73,7 @@ def fit(X, y, data, train_mask, val_mask, learning_rate, epochs, device):
     # model initialisation
     model = CNN().to(device)
     optimiser = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-4)
-    loader = make_loader(X, y, train_mask, True)
+    loader = make_loader(X_train, y_train, True)
 
     best_score, best_epoch, best_state = -1.0, epochs, None
     history = []
@@ -83,22 +92,16 @@ def fit(X, y, data, train_mask, val_mask, learning_rate, epochs, device):
             total += loss.item() * len(y_batch)
         row = {"epoch": epoch, "train_loss": total / len(loader.dataset)}
 
-        # validation part: calculates the predictions for the validation dataset and if it performs better than previous
-        # saves model data as the best one
-
-        if val_mask is not None:
-            preds = (predict(model, X, y, val_mask, device) >= 0.5).astype(int)
-            score = balanced_accuracy_score(data["y"][val_mask], preds)
-            row["val_balanced_accuracy"] = score
-            if score > best_score:
-                best_score, best_epoch = score, epoch
-                best_state = copy.deepcopy(model.state_dict())
-            print(f"    epoch {epoch:02d}  loss {row['train_loss']:.4f}  val {score:.4f}")
-            if epoch - best_epoch >= 5:      # stop if no improvement for 5 epochs because it takes too long otherwise
-                history.append(row)
-                break
-        else:
-            print(f"    epoch {epoch:02d}  loss {row['train_loss']:.4f}")
+        preds = (predict_proba(model, X_val, device) >= 0.5).astype(int)
+        score = balanced_accuracy_score(y_val.numpy(), preds)
+        row["val_balanced_accuracy"] = score
+        if score > best_score:
+            best_score, best_epoch = score, epoch
+            best_state = copy.deepcopy(model.state_dict())
+        print(f"    epoch {epoch:02d}  loss {row['train_loss']:.4f}  val {score:.4f}")
+        if epoch - best_epoch >= 5:
+            history.append(row)
+            break
 
         history.append(row)
 
@@ -119,111 +122,52 @@ def save_curve(history, held_out, path):
     plt.savefig(path, dpi=300)
     plt.close()
 
-def external_evaluation():
-    # evaluate the model on external audio (which we do not have yet)
-    if torch.backends.cuda.is_available(): # For nvidia gpu (makes it much faster)
-        device = "cuda"
-    elif torch.backends.mps.is_available(): # For macbooks (should make it faster?)
-        device = "mps"
-    else:
-        device = "cpu" #This WILL be slow
-    data = main_py.load_external_data("mel")
-    X = torch.from_numpy(data["X"]).unsqueeze(1)
-    y = torch.from_numpy(data["y"].astype(np.float32))
 
-    results, predictions = [], []
-    for held_out in main_py.ALGORITHMS:
-        model = CNN().to(device)
-        model.load_state_dict(torch.load(f"models/cnn_test_{held_out}.pt",
-                                         map_location=device))
-        model.eval()
-        algorithm = data["algorithm"]
-        masks = {
-            "external_seen": algorithm != held_out,
-            "external_unseen": (algorithm == "clean") | (algorithm == held_out),
-        }
-        for subset, mask in masks.items():
-            preds = (predict(model, X, y, mask, device) >= 0.5).astype(int)
-            results.append(main_py.get_scores(MODEL, held_out, subset, data["y"][mask], preds))
-            predictions.append(main_py.get_predictions(data, mask, preds, MODEL, held_out, subset))
+def run_cnn(X_train, y_train, X_val, y_val):
+    X_train = torch.as_tensor(X_train, dtype=torch.float32)
+    X_val = torch.as_tensor(X_val, dtype=torch.float32)
+    if X_train.ndim == 3:
+        X_train = X_train.unsqueeze(1)
+    if X_val.ndim == 3:
+        X_val = X_val.unsqueeze(1)
+    if (X_train.ndim != 4 or X_val.ndim != 4
+            or X_train.shape[1] != 1 or X_val.shape[1] != 1):
+        raise ValueError("CNN expects mel spectrograms shaped (n, 64, frames)")
 
-    main_py.save_results(results, "cnn_external.csv")
-    main_py.save_predictions(predictions, "cnn_external.csv")
+    y_train = np.asarray(y_train, dtype=np.float32).reshape(-1)
+    y_val = np.asarray(y_val, dtype=np.float32).reshape(-1)
+    if len(X_train) != len(y_train) or len(X_val) != len(y_val):
+        raise ValueError("Each mel spectrogram must have one corresponding label")
+    if len(X_train) == 0 or len(X_val) == 0:
+        raise ValueError("CNN requires non-empty training and validation data")
+    y_train = torch.as_tensor(y_train, dtype=torch.float32)
+    y_val = torch.as_tensor(y_val, dtype=torch.float32)
 
-def main():
-    global result_file
-    if len(sys.argv) > 1 :
-        stage = sys.argv[1]
-    else:
-        stage = "validation"
-
-    if torch.backends.cuda.is_available(): # For nvidia gpu (makes it much faster)
+    if torch.cuda.is_available(): # For nvidia gpu (makes it much faster)
         device = "cuda"
     elif torch.backends.mps.is_available(): # For macbooks (should make it faster? Can't test)
         device = "mps"
     else:
         device = "cpu" #This WILL be slow
-    os.makedirs("models", exist_ok=True)
     print("Device:", device)
+    winner = None
+    for learning_rate in LEARNING_RATES:
+        print(f"Learning rate {learning_rate}")
+        model, history, epoch, score = fit(
+            X_train, y_train, X_val, y_val, learning_rate, MAX_EPOCHS, device
+        )
+        print(f"  best epoch {epoch}; validation balanced accuracy {score:.4f}")
+        if winner is None or score > winner["score"]:
+            winner = {
+                "model": model,
+                "score": score,
+                "learning_rate": learning_rate,
+                "epoch": epoch,
+            }
 
-    data = main_py.load_data("mel", stage)
-    X = torch.from_numpy(data["X"]).unsqueeze(1)         # add a channel dimension otherwise it doesnt work
-    y = torch.from_numpy(data["y"].astype(np.float32))
-
-    settings = {}
-    if stage == "test":
-        settings = json.load(open(SETTINGS_FILE))        # frozen choices to reuse in testing
-
-    results, predictions, search_rows = [], [], []
-
-    for held_out in main_py.ALGORITHMS:                          # hard, soft, asymmetric
-        print(f"\n=== Held out: {held_out} ===")
-        train_mask, eval_masks = main_py.get_masks(data, held_out, stage)
-
-        if stage == "validation":
-            val_mask = eval_masks["seen_validation"]
-            winner = None
-            for learning_rate in LEARNING_RATES:
-                print(f"  learning rate {learning_rate}")
-                model, hist, epoch, score = fit(X, y, data, train_mask, val_mask,
-                                                learning_rate, MAX_EPOCHS, device)
-                search_rows.append({"held_out": held_out, "learning_rate": learning_rate,
-                                    "epochs_run": len(hist), "selected_epoch": epoch,
-                                    "val_balanced_accuracy": score})
-                save_curve(hist, held_out, f"results/cnn_curve_{held_out}_learning_rate{learning_rate}.png")
-                if winner is None or score > winner["score"]:
-                    winner = {"score": score, "model": model, "learning_rate": learning_rate, "epoch": epoch}
-            settings[held_out] = {"learning_rate": winner["learning_rate"], "epochs": winner["epoch"]}
-
-            model, masks = winner["model"], {"seen_validation": val_mask}
-            result_file = "cnn_validation.csv"
-
-        else:
-
-            s = settings[held_out]
-            print(f"  fixed settings: learning_rate={s['learning_rate']}, epochs={s['epochs']}")
-            model, hist, _, _ = fit(X, y, data, train_mask, None, s["learning_rate"], s["epochs"], device)
-            masks = eval_masks                           # 5 test subsets
-            save_curve(hist, held_out, f"results/cnn_test_curve_{held_out}.png")
-            result_file = "cnn_test.csv"
-
-        for subset, mask in masks.items():
-            preds = (predict(model, X, y, mask, device) >= 0.5).astype(int)
-            results.append(main_py.get_scores(MODEL, held_out, subset, data["y"][mask], preds))
-            predictions.append(main_py.get_predictions(data, mask, preds, MODEL, held_out, subset))
-
-        torch.save(model.state_dict(), f"models/cnn_{held_out}.pt")
-
-    main_py.save_results(results, result_file)
-    main_py.save_predictions(predictions, result_file)
-
-    if stage == "validation":
-        json.dump(settings, open(SETTINGS_FILE, "w"), indent=2)
-        mean_score = np.mean([r["balanced_accuracy"] for r in results])
-        pd.DataFrame(search_rows).to_csv("results/cnn_hyperparameters.csv", index=False)
-        print(f"\nMean validation balanced accuracy: {mean_score:.4f}")
-        print("Settings frozen in", SETTINGS_FILE)
-
-
-if __name__ == "__main__":
-    main()
+    best_model = winner["model"]
+    best_params = {
+        "learning_rate": winner["learning_rate"],
+        "epochs": winner["epoch"],
+    }
+    return best_model, None, best_params, winner["score"]

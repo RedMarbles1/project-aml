@@ -4,8 +4,6 @@ import pandas as pd
 import soundfile as sf
 import numpy as np
 import matplotlib.pyplot as plt
-from glob import glob
-from os.path import join
 from datasets import load_from_disk, load_dataset, concatenate_datasets, Audio
 from tqdm import tqdm
 from pedalboard import Pedalboard, Distortion, Clipping
@@ -18,52 +16,6 @@ FEATURE_NAMES = ["mean_centroid","std_centroid","mean_bandwidth", "std_bandwidth
 np.random.seed(42)
 
 
-# The dataset was already split into test train and val, but we want to do this ourselves
-def get_data():
-    dataset_path = "guitar_jam"
-
-    train_files = glob(join(dataset_path, "train", "*.wav"))
-    test_files = glob(join(dataset_path, "test", "*.wav"))
-    val_files = glob(join(dataset_path, "val", "*.wav"))
-
-    # Combine all file paths into one list
-    combined_files = sorted(train_files + test_files + val_files)
-    return combined_files
-
-def inspect_data(combined_files):
-    # Inspect sample rates
-    sample_rates = []
-
-    for file_path in combined_files:
-        info = sf.info(file_path)
-        sample_rates.append(info.samplerate)
-
-    print("Unique sample rates:", np.unique(sample_rates))
-    print("Total number of recordings:", len(combined_files))
-    print()
-
-    # Inspect duration of files
-
-    durations = []
-
-    for file_path in combined_files:
-        info = sf.info(file_path)
-        durations.append(info.duration)
-
-    print(f"Minimum duration: {np.min(durations):.2f} seconds")
-    print(f"Maximum duration: {np.max(durations):.2f} seconds")
-    print(f"Mean duration: {np.mean(durations):.2f} seconds")
-    print()
-
-
-    plt.figure()
-    plt.hist(durations, bins=30)
-    plt.xlabel('Length in Seconds')
-    plt.ylabel('Number of occurrences')
-    plt.savefig("results/duration_histogram.png")
-    plt.close()
-
-    # Audio clips are of varied lengths so we should split to make them the same length
 
 # creates 5 second clips
 def generate_clips(dataset, sample_rate):
@@ -204,73 +156,11 @@ def prepare_data():
         dpi=300
     )
     plt.close()
-    dataset = dataset.shuffle()
+    dataset = dataset.shuffle(seed=42)
 
     dataset_np = cleanup_dataset_and_convert_to_numpy(dataset)
     return dataset_np
 
-"""
-def audio_splitter(audio_array, sample_rate):
-
-    samples_per_clip = int(sample_rate * 4.9)
-
-    num_clips = len(audio_array) // samples_per_clip
-
-    split_audio = []
-
-    for i in range(num_clips):
-
-        # Calculate starting and ending samples
-        start = i * samples_per_clip
-        end = start + samples_per_clip
-
-        # Extract audio section
-        clip = audio_array[start:end]
-
-        split_audio.append(clip)
-
-    return split_audio
-
-
-def split_audio(combined_files):
-    dataset = []
-    i = 0
-    
-    for sample in combined_files:
-    
-        # Load audio
-        audio_array, sr = sf.read(sample)
-
- # Peak normalise
-
-        # Split into 5-second clips
-        clips = audio_splitter(audio_array, sr)
-
-        # Keep original file name in case needed
-        filename = os.path.basename(sample)
-    
-        for clip in clips:
-            if np.sqrt(np.mean(clip**2)) < 10 ** (-50/20): # Skips clip if it is quieter than -50 decibels (RMS)
-                continue
-            dataset.append({
-                "audio": clip,
-                "filename": filename,
-                "clip_number": i
-            })
-    
-            i += 1
-
-    # Calculate duration of every processed clip
-    clip_durations = []
-
-    for clip in dataset:
-        duration = len(clip["audio"]) / sr
-        clip_durations.append(duration)
-        
-    print("Total 5-second clips:", len(dataset))  
-
-    return dataset, clip_durations, sr
-"""
 def plot_waveform(audio, sr, title) :
     t = np.linspace(0, len(audio)/sr, num=len(audio))
     plt.figure(figsize=(7, 2.5))
@@ -391,8 +281,6 @@ def apply_asymmetric(x, sr, strength) :
 
 # ----------- This is for splitting the dataset and adding distortions to dataset
 
-# We just need to split the sample into 4 instead of 3, and decide what size each should be
-
 # Split original clean recordings and add distortion after to avoid data leakage
 
 from sklearn.model_selection import train_test_split
@@ -409,7 +297,6 @@ def apply_distortions(data, sr) :
     distorted_data = []
     algorithm = ["Distortion", "Clipping", "Asymmetric"]
     strength = ["LIGHT", "MEDIUM", "HEAVY"]  
-    l = int(len(data)/2)
 
     for n in data :
         audio = n["audio"]
@@ -423,17 +310,20 @@ def apply_distortions(data, sr) :
                 "label": 0, "dist_type": "Clean",
                 "dist_strength": "NONE"
                 })
+        
+        # Distort at 4x the sample rate so high-pitched waves from distortion are removed, not turned into fake noise (anti-aliasing)
+        audio_up = librosa.resample(audio, orig_sr = sr, target_sr = 4 * sr)
 
         for a in algorithm:
             for b in strength:
                 if a == "Distortion":
-                    distorted_audio = apply_distortion(audio,sr,b)
+                    distorted_audio = apply_distortion(audio_up,4 * sr,b)
                 elif a == "Clipping":
-                    distorted_audio = apply_clipping(audio, sr, b)
+                    distorted_audio = apply_clipping(audio_up,4 * sr, b)
                 elif a == "Asymmetric":
-                    distorted_audio = apply_asymmetric(audio, sr, b)
+                    distorted_audio = apply_asymmetric(audio_up, 4 * sr, b)
 
-                distorted_audio = librosa.resample(distorted_audio, orig_sr=sr, target_sr=TARGET_SR)
+                distorted_audio = librosa.resample(distorted_audio, orig_sr=4 * sr, target_sr=TARGET_SR)
                 distorted_audio = rms_match(distorted_audio, clean_audio)
 
                 # Store distorted recording
@@ -537,7 +427,7 @@ def process_data(data, sr):
     mel_list = []
 
     for clip in tqdm(data):
-        for n in tqdm(apply_distortions([clip], sr)):
+        for n in apply_distortions([clip], sr):
 
             # Extract audio features
             features = extract_features(n["audio"], TARGET_SR)

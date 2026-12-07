@@ -7,7 +7,7 @@ import torch
 import torch.nn as nn
 from sklearn.metrics import balanced_accuracy_score
 from torch.utils.data import DataLoader, TensorDataset
-
+import os
 
 MODEL = "cnn" 
 LEARNING_RATES = [0.001, 0.0003]
@@ -150,6 +150,7 @@ def run_cnn(X_train, y_train, X_val, y_val, held_out):
     else:
         device = "cpu" #This WILL be slow
     print("Device:", device)
+    os.makedirs("results/cnn_curves", exist_ok=True)
     winner = None
     for learning_rate in LEARNING_RATES:
         print(f"Learning rate {learning_rate}")

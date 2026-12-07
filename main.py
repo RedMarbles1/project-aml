@@ -1,55 +1,47 @@
+import os
 from pathlib import Path
-import IPython
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
 import sklearn
 from sklearn.metrics import ConfusionMatrixDisplay
-from tqdm import tqdm
-from pedalboard import Pedalboard, Distortion, Clipping, Bitcrush
-import librosa
-import random
 np.random.seed(42)
-
+import pickle
 import logistic_regression as LR
 import knn
 import cnn
 import data_extraction as de
 import dummy as dum
-STRENGTHS = ["LIGHT", "MEDIUM", "HEAVY"]
+
 RESULTS = Path("results")
 RESULTS.mkdir(exist_ok=True)
 
-#To DO:
-#Modularise
-#DISPLAY EXAMPLE CLIP: make it a random numebr?
+# Determines if the dataset preparation for model training should be done, or should the saved datasets from a previous
+# run be used.
+USE_SAVED_SETS=False
 
-
-
-# -------------- This is for data loading and inspecting the dataset
-
-# inspects the data and then returns the whole dataset as 5 second clips
-
-# Splits the dataset into train test and val
-
+# Functions for the various types of plots generated
 
 def save(fig, name):
     fig.tight_layout()
     fig.savefig(RESULTS / name, dpi=300)
     plt.close(fig)
 
-def plot_feature_distributions(X, y, feature_names):
+def plot_feature_distributions(X, y, feature_names, train_types):
     y = np.asarray(y)
-    fig, axes = plt.subplots(4, 4, figsize=(14, 12))
-    for i, ax in enumerate(axes.flat):
-        if i >= len(feature_names):
-            ax.axis("off"); continue
-        ax.boxplot([X[y == 0, i], X[y == 1, i]])
-        ax.set_xticks([1, 2])
-        ax.set_xticklabels(["clean", "distorted"])
-        ax.set_title(feature_names[i])
-        ax.grid(alpha=0.3)
-    save(fig, "feature_boxplots.png")
+    for dist_type in de.ALGORITHMS:
+        train_mask = train_types == dist_type
+        fig, axes = plt.subplots(4, 4, figsize=(14, 12))
+        for i, ax in enumerate(axes.flat):
+            if i >= len(feature_names):
+                ax.axis("off"); continue
+            ax.boxplot([X[y == 0, i], X[train_mask, i]])
+            ax.set_xticks([1, 2])
+            ax.set_xticklabels(["clean", dist_type])
+            ax.set_title(feature_names[i])
+            ax.set_ylabel(feature_names[i])
+            ax.grid(alpha=0.3)
+        save(fig, f"feature_boxplots_{dist_type}.png")
 
 def plot_correlation(X, feature_names):
     corr = pd.DataFrame(X, columns=feature_names).corr()
@@ -68,11 +60,12 @@ def plot_class_counts(types, strengths):
     save(fig, "class_distribution.png")
 
 def plot_confusion(y_true, y_pred, name, held_out):
-    plt.title(f"Confusion Matrix for {name} with {held_out} held out")
+
     fig, ax = plt.subplots(figsize=(4, 3.5))
     ConfusionMatrixDisplay.from_predictions(
         y_true, y_pred, display_labels=["clean", "distorted"],
         cmap="Blues", ax=ax)
+    ax.set_title(f"Confusion Matrix for {name} with {held_out} held out")
     save(fig, f"confusion_{name}_{held_out}.png")
 
 def plot_mel_examples(mels, types, strengths):
@@ -110,7 +103,7 @@ def plot_distortion_examples(examples):
               for e in examples if e["dist_type"] != "Clean"}
 
     # Find the loudest 0.08-second section of the clean audio.
-    window = int(0.08 * 16000)
+    window = int(0.04 * 16000)
     best_start = 0
     best_rms = 0
 
@@ -156,23 +149,47 @@ def plot_distortion_examples(examples):
     Path("results").mkdir(parents=True, exist_ok=True)
     plt.savefig("results/distortion_comparison.png", dpi=300)
 
-# ----------  Scale the data and apply dummy classifier
-
+# External evaluation
+def evaluate_ext(models, X_ext, y_ext, ext_mels):
+    rows = []
+    for (held_out, name), (model, scaler) in models.items():
+        if name == "cnn":
+            X_in = ext_mels
+        else:
+            X_in = X_ext if scaler is None else scaler.transform(X_ext)
+        preds = model.predict(X_in)
+        rows.append({
+            "held_out_distortion": held_out,
+            "model": name,
+            "ext_accuracy": sklearn.metrics.accuracy_score(y_ext, preds),
+            "ext_balanced_accuracy": sklearn.metrics.balanced_accuracy_score(y_ext, preds),
+        })
+    return pd.DataFrame(rows)
 
 def run_main():
-    dataset = de.prepare_data()
-    train_data, val_data, test_data = de.split_train_val_test_data(dataset)
-    train_data = de.generate_clips(train_data, 16000)
-    test_data = de.generate_clips(test_data, 16000)
-    val_data = de.generate_clips(val_data, 16000)
+    if USE_SAVED_SETS == False:
+        dataset = de.prepare_data()
+        train_data, val_data, test_data = de.split_train_val_test_data(dataset)
+        train_data = de.generate_clips(train_data, 16000)
+        test_data = de.generate_clips(test_data, 16000)
+        val_data = de.generate_clips(val_data, 16000)
 
-    clip = train_data[0]  # one 5-second clip dict
-    examples = de.apply_distortions([clip], 16000)
-    plot_distortion_examples(examples)
+        clip = train_data[0]  # one 5-second clip dict
+        examples = de.apply_distortions([clip], 16000)
+        plot_distortion_examples(examples)
 
-    X_train, y_train, train_ids, train_types, train_strengths, train_mels = de.process_data(train_data, 16000)
-    X_val, y_val, val_ids, val_types, val_strengths, val_mels = de.process_data(val_data, 16000)
-    X_test, y_test, test_ids, test_types, test_strengths, test_mels  = de.process_data(test_data, 16000)
+        X_train, y_train, train_ids, train_types, train_strengths, train_mels = de.process_data(train_data, 16000)
+        X_val, y_val, val_ids, val_types, val_strengths, val_mels = de.process_data(val_data, 16000)
+        X_test, y_test, test_ids, test_types, test_strengths, test_mels  = de.process_data(test_data, 16000)
+
+        if (os.path.exists("train_sets.pkl") and os.path.exists("val_sets.pkl") and os.path.exists("test_sets.pkl")) == False:
+            pickle.dump((X_train, y_train, train_ids, train_types, train_strengths, train_mels), open("train_sets.pkl", "wb"))
+            pickle.dump((X_val, y_val, val_ids, val_types, val_strengths, val_mels), open("val_sets.pkl", "wb"))
+            pickle.dump((X_test, y_test, test_ids, test_types, test_strengths, test_mels), open("test_sets.pkl", "wb"))
+    elif USE_SAVED_SETS == True:
+        X_train, y_train, train_ids, train_types, train_strengths, train_mels = pickle.load(open("train_sets.pkl", "rb"))
+        X_val, y_val, val_ids, val_types, val_strengths, val_mels = pickle.load(open("val_sets.pkl", "rb"))
+        X_test, y_test, test_ids, test_types, test_strengths, test_mels  = pickle.load(open("test_sets.pkl", "rb"))
 
     de.label_data(train_types, train_strengths)
 
@@ -181,12 +198,12 @@ def run_main():
     print(f'X_test contains {X_test.shape[0]} data examples, and {X_test.shape[1]} features')
 
 
-    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
+    de.plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
 
 
     feature_names = ['mean_centroid', 'std_centroid','mean_bandwidth', 'std_bandwidth','mean_rolloff', 'std_rolloff','mean_flatness', 'std_flatness','mean_contrast', 'std_contrast','mean_zcr', 'std_zcr','mean_rms', 'std_rms',]
 
-    plot_feature_distributions(X_train, y_train, feature_names)
+    plot_feature_distributions(X_train, y_train, feature_names, train_types)
     plot_correlation(X_train, feature_names)
     plot_class_counts(train_types, train_strengths)
     df = pd.DataFrame(X_train, columns = feature_names)
@@ -194,6 +211,7 @@ def run_main():
     df.head()
     comparison_rows = []
     strength_rows = []
+    trained_models = {}
 
     for held_out in de.ALGORITHMS:
         train_mask = train_types != held_out
@@ -203,7 +221,7 @@ def run_main():
         X_train_fold, y_train_fold = X_train[train_mask], y_train[train_mask]
         X_val_fold, y_val_fold = X_val[val_mask], y_val[val_mask]
         X_test_fold, y_test_fold = X_test[test_mask], y_test[test_mask]
-        def record_result(name, model, scaler, params, val_score, X_test_input):
+        def record_result(name, model, scaler, params, val_score, X_test_input, y_test_fold):
             if scaler is not None:
                 X_test_input = scaler.transform(X_test_input)
             predictions = model.predict(X_test_input)
@@ -230,7 +248,7 @@ def run_main():
                 })
             plot_confusion(y_test_fold, predictions, name, held_out)
 
-        classical_models = (("dummy", dum.dummy_classifier), ("knn", knn.run_knn), ("logistic_regression", LR.run_LR))
+        classical_models = ({"dummy": dum.dummy_classifier, "knn": knn.run_knn, "logistic_regression": LR.run_LR})
 
         print(f"Held out: {held_out}")
         for name, run_model in classical_models:
@@ -238,14 +256,15 @@ def run_main():
                 X_train_fold, y_train_fold, X_val_fold, y_val_fold
             )
             record_result(name, model, scaler, params, val_score, X_test_fold)
+            trained_models[(held_out, name)] = (model, scaler)
 
         model, scaler, params, val_score = cnn.run_cnn(
             train_mels[train_mask], y_train_fold,
             val_mels[val_mask], y_val_fold, held_out
         )
-        record_result(
-            "cnn", model, scaler, params, val_score, test_mels[test_mask]
-        )
+        record_result("cnn", model, scaler, params, val_score, test_mels[test_mask])# Scale the data and apply dummy classifier
+        trained_models[(held_out, "cnn")] = (model, scaler)
+
 
     comparison = pd.DataFrame(comparison_rows)
     comparison.to_csv("results/held_out_comparison.csv", index=False)
@@ -260,32 +279,14 @@ def run_main():
     print("\nHeld-out distortion results:")
     print(comparison.to_string(index=False))
 
-# this is just a function to plot the features of distorted against undistorted
-# we can use this where relevant to investigate which features are important
+    # External evaluation
+    ext = de.load_ext()
+    X_ext, y_ext, ext_ids, ext_mels = de.process_ext_data(ext, 16000)
+    ext_comparison = evaluate_ext(trained_models, X_ext, y_ext, ext_mels)
+    ext_comparison.to_csv("results/ext_comparison.csv", index=False)
+    print("\nExternal audio results:")
+    print(ext_comparison.to_string(index=False))
 
-def plot_features(X_train, y_train, feature_x, feature_y,
-                  xlabel, ylabel):
-    # convert labels into a numpy array
-    y_train = np.array(y_train)
-
-    # Seperate the two classes
-    class_1 = X_train[y_train == 0]
-    class_2 = X_train[y_train == 1]
-
-    plt.figure(figsize=(6, 4))
-
-    plt.scatter(class_1[:, feature_x], class_1[:, feature_y],
-                label="Undistorted")
-
-    plt.scatter(class_2[:, feature_x], class_2[:, feature_y],
-                label="Distorted")
-
-    plt.xlabel(xlabel)
-    plt.ylabel(ylabel)
-
-    plt.grid()
-    plt.legend()
-    plt.show()
 
 if __name__ == "__main__":
     run_main()

@@ -31,12 +31,7 @@ class CNN(nn.Module):
 
     @torch.no_grad()
     def predict(self, X):
-        X = torch.as_tensor(X, dtype=torch.float32)
-        if X.ndim == 3:
-            X = X.unsqueeze(1)
-        if X.ndim != 4 or X.shape[1] != 1:
-            raise ValueError("CNN input must have shape (n, 64, frames) or (n, 1, 64, frames)")
-
+        X = torch.as_tensor(X, dtype=torch.float32).unsqueeze(1)
         device = next(self.parameters()).device
         self.eval()
         probabilities = []
@@ -62,8 +57,6 @@ def fit(X_train, y_train, X_val, y_val, learning_rate, epochs, device):
     torch.manual_seed(42)
     n_clean = int((y_train == 0).sum())
     n_dist = int((y_train == 1).sum())
-    if n_clean == 0 or n_dist == 0:
-        raise ValueError("CNN training requires both clean and distorted examples")
 
     # Initialise loss function. Used BCEWithLogitsLoss because this is a binary classificaiton problem
     # pos_weight changes the weight of the distorted examples by 1/6x to counteract the 6x distorted data we have
@@ -124,22 +117,10 @@ def save_curve(history, held_out, path):
 
 
 def run_cnn(X_train, y_train, X_val, y_val, held_out):
-    X_train = torch.as_tensor(X_train, dtype=torch.float32)
-    X_val = torch.as_tensor(X_val, dtype=torch.float32)
-    if X_train.ndim == 3:
-        X_train = X_train.unsqueeze(1)
-    if X_val.ndim == 3:
-        X_val = X_val.unsqueeze(1)
-    if (X_train.ndim != 4 or X_val.ndim != 4
-            or X_train.shape[1] != 1 or X_val.shape[1] != 1):
-        raise ValueError("CNN expects mel spectrograms shaped (n, 64, frames)")
-
+    X_train = torch.as_tensor(X_train, dtype=torch.float32).unsqueeze(1)
+    X_val = torch.as_tensor(X_val, dtype=torch.float32).unsqueeze(1)
     y_train = np.asarray(y_train, dtype=np.float32).reshape(-1)
     y_val = np.asarray(y_val, dtype=np.float32).reshape(-1)
-    if len(X_train) != len(y_train) or len(X_val) != len(y_val):
-        raise ValueError("Each mel spectrogram must have one corresponding label")
-    if len(X_train) == 0 or len(X_val) == 0:
-        raise ValueError("CNN requires non-empty training and validation data")
     y_train = torch.as_tensor(y_train, dtype=torch.float32)
     y_val = torch.as_tensor(y_val, dtype=torch.float32)
 

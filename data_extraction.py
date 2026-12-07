@@ -1,4 +1,6 @@
 import hashlib
+import os
+from glob import glob
 from pathlib import Path
 import pandas as pd
 import soundfile as sf
@@ -337,8 +339,6 @@ def apply_distortions(data, sr) :
 
     return distorted_data
 
-# apply distortions to train val and test data
-
 def rms_match(distorted, clean):
     return distorted * np.sqrt(np.mean(clean ** 2)) / np.sqrt(np.mean(distorted ** 2))
 
@@ -414,6 +414,54 @@ def extract_mel(x, sr):
     mel = librosa.feature.melspectrogram(y=x, sr=sr, n_fft=1024, hop_length=512, n_mels=64)
     mel_db = librosa.power_to_db(mel, ref=np.max, top_db=80)
     return ((mel_db + 80) / 80)
+
+# Load external recorded data as numpy arrays
+def load_ext():
+    ext_clean_folder = "ext_audio/clean_audio"
+    ext_distorted_folder = "ext_audio/distorted_audio"
+    clean_files = glob(os.path.join(ext_clean_folder, "*.m4a"))
+    distorted_files = glob(os.path.join(ext_distorted_folder, "*.m4a"))
+
+    data_list = []
+
+    for file in clean_files:
+        data_list.append({"audio":librosa.load(file, sr=16000, mono=True), "label":0, "filename":os.path.basename(file)})
+    for file in distorted_files:
+        data_list.append({"audio": librosa.load(file, sr=16000, mono=True), "label": 1, "filename": os.path.basename(file)})
+
+    return data_list
+
+# Process externally sourced data (One we recorded in this case). Since it is already distorted, that part is skipped
+
+def process_ext_data(data_list, TARGET_SR):
+    data_to_be_processed = []
+    for data in (data_list):
+        dat = data["audio"] - np.mean(data["audio"])  # Remove DC offset
+        dat = dat / np.max(np.abs(dat))  # Peak normalisation
+        data_to_be_processed.append({"audio":dat, "label":data["label"], "filename":data["filename"]})
+
+    extractable_clips = generate_clips(data_to_be_processed, TARGET_SR)
+
+    feature_list = []
+    label_list = []
+    file_id_list = []
+    mel_list = []
+    label_by_file = {d["filename"]: d["label"] for d in data_list}
+
+    for clip in tqdm(extractable_clips):
+        # Extract audio features
+        features = extract_features(clip["audio"], TARGET_SR)
+        feature_list.append(features)
+        mel_list.append(extract_mel(clip["audio"], TARGET_SR))
+
+        # Store labels and filenames
+        file_id_list.append(clip["filename"])
+        label_list.append(label_by_file[clip["filename"]])
+
+    # Convert features into numpy array
+    X = np.stack(feature_list)
+
+    return X, np.array(label_list), np.array(file_id_list), np.stack(mel_list)
 
 # iterate over the audio array contained in each dictionary of the dataset
 

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import soundfile as sf
 import IPython
 import numpy as np
@@ -8,10 +10,12 @@ import pandas as pd
 import sklearn
 import torch
 import torchcodec
-from datasets import load_dataset
-from datasets import Audio
+from datasets import load_from_disk, load_dataset, concatenate_datasets, Audio
 from os.path import join
 import os
+
+from soundfile import SoundFile
+from sympy import false
 from tqdm import tqdm
 from pedalboard import Pedalboard, Distortion, Clipping, Bitcrush
 from pedalboard.io import AudioFile
@@ -22,9 +26,10 @@ np.random.seed(42)
 
 import logistic_regression as LR
 import knn
-#import cnn
+import cnn
 import data_extraction as de
 import dummy as dum
+STRENGTHS = ["LIGHT", "MEDIUM", "HEAVY"]
 
 #To DO:
 #Modularise
@@ -33,7 +38,12 @@ import dummy as dum
 
 
 # -------------- This is for data loading and inspecting the dataset
-#I've moved this to a new file 'data_extraction'
+
+# inspects the data and then returns the whole dataset as 5 second clips
+
+# Splits the dataset into train test and val
+
+
 
 
 
@@ -42,30 +52,25 @@ import dummy as dum
 
 
 def run_main():
-    combined_files = de.get_data()
-    de.inspect_data(data)
-    dataset, clip_durations = de.split_audio(combined_files)
-    de.display_example(dataset)
-    classes = de.label_data(train_data)
-    train_data, val_data, test_data = de.train_split_train_val_data()
-    
-    X_train, y_train, train_file_id_list = de.process_data(train_data, sr)
-    X_val, y_val, val_file_id_list = de.process_data(val_data, sr)
-    X_test, y_test, test_file_id_list = de.process_data(test_data, sr)
+    dataset = de.prepare_data()
+    train_data, val_data, test_data = de.split_train_val_test_data(dataset)
+    train_data = de.generate_clips(train_data, 16000)
+    test_data = de.generate_clips(test_data, 16000)
+    val_data = de.generate_clips(val_data, 16000)
+
+    X_train, y_train, train_ids, train_types, train_strengths, train_mels = de.process_data(train_data, 16000)
+    X_val, y_val, val_ids, val_types, val_strengths, val_mels = de.process_data(val_data, 16000)
+    X_test, y_test, test_ids, test_types, test_strengths, test_mels  = de.process_data(test_data, 16000)
+
+    de.label_data(train_types, train_strengths)
 
     print(f'X_train contains {X_train.shape[0]} data examples, and {X_train.shape[1]} features')
     print(f'X_val contains {X_val.shape[0]} data examples, and {X_val.shape[1]} features')
     print(f'X_test contains {X_test.shape[0]} data examples, and {X_test.shape[1]} features')
 
-    train_data = de.apply_distortions(train_data)
-    val_data = de.apply_distortions(val_data)
-    test_data = de.apply_distortions(test_data)
 
     plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
-    plot_features(X_train, y_train, 0, 4, "mean centroid", "mean roll-off")
+
 
     feature_names = ['mean_centroid', 'std_centroid','mean_bandwidth', 'std_bandwidth','mean_rolloff', 'std_rolloff','mean_flatness', 'std_flatness','mean_contrast', 'std_contrast','mean_zcr', 'std_zcr','mean_rms', 'std_rms',]
     
@@ -73,162 +78,60 @@ def run_main():
     
     df.head()
 
-    dum.dummy_classifier()
-    knn.run_knn()
-    LR.run_lr()
+    Path("results").mkdir(parents=True, exist_ok=True)
+    comparison_rows = []
 
-run_main()
+    for held_out in de.ALGORITHMS:
+        train_mask = train_types != held_out
+        val_mask = val_types != held_out
+        test_mask = (test_types == "Clean") | (test_types == held_out)
+
+        X_train_fold, y_train_fold = X_train[train_mask], y_train[train_mask]
+        X_val_fold, y_val_fold = X_val[val_mask], y_val[val_mask]
+        X_test_fold, y_test_fold = X_test[test_mask], y_test[test_mask]
+
+        def record_result(name, model, scaler, params, val_score, X_test_input):
+            if scaler is not None:
+                X_test_input = scaler.transform(X_test_input)
+            predictions = model.predict(X_test_input)
+            comparison_rows.append({
+                "held_out_distortion": held_out,
+                "model": name,
+                "parameters": str(params),
+                "validation_balanced_accuracy": val_score,
+                "test_accuracy": sklearn.metrics.accuracy_score(y_test_fold, predictions),
+                "test_balanced_accuracy": sklearn.metrics.balanced_accuracy_score(
+                    y_test_fold, predictions
+                ),
+            })
+
+        print(f"\n=== Held out: {held_out} ===")
+        for name, run_model in (
+            ("dummy", dum.dummy_classifier),
+            ("knn", knn.run_knn),
+            ("logistic_regression", LR.run_LR),
+        ):
+            model, scaler, params, val_score = run_model(
+                X_train_fold, y_train_fold, X_val_fold, y_val_fold
+            )
+            record_result(name, model, scaler, params, val_score, X_test_fold)
+
+        model, scaler, params, val_score = cnn.run_cnn(
+            train_mels[train_mask], y_train_fold,
+            val_mels[val_mask], y_val_fold
+        )
+        record_result(
+            "cnn", model, scaler, params, val_score, test_mels[test_mask]
+        )
+
+    comparison = pd.DataFrame(comparison_rows)
+    comparison.to_csv("results/held_out_comparison.csv", index=False)
+    print("\nHeld-out distortion results:")
+    print(comparison.to_string(index=False))
 
 #put dummy_classifier in it's own file too.
-"""
-def dummy_classifier():
-
-    scaler = sklearn.preprocessing.StandardScaler()
-    scaler.fit(X_train)
-    X_train_sc = scaler.transform(X_train)
-    X_test_sc = scaler.transform(X_test)
-    X_val_sc = scaler.transform(X_val)
-    
-    # Dummy classifier
-    dummy_clf = DummyClassifier(strategy="most_frequent")
-    dummy_clf.fit(X_train_sc, y_train)
-    
-    y_val_pred = dummy_clf.predict(X_val_sc)
-    val_score = dummy_clf.score(X_val_sc, y_val)
-    
-    y_test_pred = dummy_clf.predict(X_test_sc)
-    test_score = dummy_clf.score(X_test_sc, y_test)
-    
-    print(f"Validation accuracy with dummy classifier: {100*round(val_score, 2)}%")
-    print(f"Test accuracy with dummy classifier: {100*round(test_score, 2)}%")
-    print()
-
-    return null
-"""
-
-"""
-# The dataset was already split into test train and val, but we want to do this ourselves
-def get_data():
-    dataset_path = "guitar_jam"
-
-    train_files = glob(join(dataset_path, "train", "*.wav"))
-    test_files = glob(join(dataset_path, "test", "*.wav"))
-    val_files = glob(join(dataset_path, "val", "*.wav"))
-
-    # Combine all file paths into one list
-    combined_files = train_files + test_files + val_files
-    return combined_files
-
-def inspect_data(combined_files):
-    # Inspect sample rates 
-    sample_rates = []
-    
-    for file_path in combined_files:
-        info = sf.info(file_path)
-        sample_rates.append(info.samplerate)
-    
-    print("Unique sample rates:", np.unique(sample_rates))
-    print("Total number of recordings:", len(combined_files))
-    print()
-    
-    # Inspect duration of files
-    
-    durations = []
-    
-    for file_path in combined_files:
-        info = sf.info(file_path)
-        durations.append(info.duration)
-    
-    print(f"Minimum duration: {np.min(durations):.2f} seconds")
-    print(f"Maximum duration: {np.max(durations):.2f} seconds")
-    print(f"Mean duration: {np.mean(durations):.2f} seconds")
-    print()
-    
-    plt.hist(durations, bins=30)
-    plt.xlabel('Length in Seconds')
-    plt.ylabel('Number of occurrences')
-    
-    # Audio clips are of varied lengths so we should split to make them the same length
 
 
-
-def audio_splitter(audio_array, sample_rate):
-
-    samples_per_clip = int(sample_rate * 4.99)
-
-    num_clips = len(audio_array) // samples_per_clip
-
-    split_audio = []
-
-    for i in range(num_clips):
-
-        # Calculate starting and ending samples
-        start = i * samples_per_clip
-        end = start + samples_per_clip
-
-        # Extract audio section
-        clip = audio_array[start:end]
-
-        split_audio.append(clip)
-
-    return split_audio
-
-
-def split_audio(combined_files):
-    dataset = []
-    i = 0
-    
-    for sample in combined_files:
-    
-        # Load audio
-        audio_array, sr = sf.read(sample)
-    
-        # Split into 5-second clips
-        clips = audio_splitter(audio_array, sr)
-        # Keep original file name in case needed
-        filename = sample.split(os.sep)[2]
-    
-        for clip in clips:
-            dataset.append({
-                "audio": clip,
-                "filename": filename,
-                "clip_number": i
-            })
-    
-            i += 1
-
-    # Calculate duration of every processed clip
-    clip_durations = []
-
-    for clip in dataset:
-        duration = len(clip) / sr
-        clip_durations.append(duration)
-        
-    print("Total 5-second clips:", len(dataset))  
-
-    return dataset, clip_durations
-
-
-
-
-def display_example(dataset):
-    # Give an example of a random clip
-    x = dataset[678]["audio"]
-    display(IPython.display.Audio(data = x, rate=sr))
-    plot_waveform(x, sr, "Clean waveform")
-
-    
-def plot_waveform(audio, sr, title) :
-    t = np.linspace(0, len(audio)/sr, num=len(audio))
-    plt.figure(figsize=(7, 2.5))
-    plt.plot(t, audio, linewidth=0.8)
-    plt.xlabel("Time (s)")
-    plt.ylabel("Amplitude")
-    plt.title(f"{title}")
-    plt.grid(alpha=0.3)
-    plt.tight_layout()
-    plt.show()
-    
 
 # ------------- This is just experimenting with different distortion techniques and how they effect waveform
 
@@ -237,7 +140,7 @@ def plot_waveform(audio, sr, title) :
 # First effect is 'Distortion'
 # From testing I would use drive as 30, 40 and 50 for light, medium, heavy distortion
 
-def example_proccessing()
+def example_proccessing():
 
     distortion = Distortion(drive_db=50)
     
@@ -245,11 +148,10 @@ def example_proccessing()
         distortion
     ])
     
-    distortion_audio = board(x, sr)
+    distortion_audio = board(x, 16000)
     print("Distorted audio")
-    display(IPython.display.Audio(distortion_audio, rate=sr))
-    
-    plot_waveform(distortion_audio, sr, "Distorted waveform")
+    IPython.display.Audio(distortion_audio, rate=16000)
+    de.plot_waveform(distortion_audio, 16000, "Distorted waveform")
     
     
     
@@ -263,11 +165,11 @@ def example_proccessing()
         clipping
     ])
     
-    clipped_audio = board(x, sr)
+    clipped_audio = board(x, 16000)
     print("Clipped audio")
-    display(IPython.display.Audio(data = clipped_audio, rate=sr))
+    display(IPython.display.Audio(data = clipped_audio, rate=16000))
     
-    plot_waveform(clipped_audio, sr, "Clipped waveform")
+    plot_waveform(clipped_audio, 16000, "Clipped waveform")
     
     
     
@@ -283,11 +185,11 @@ def example_proccessing()
         bitcrushing
     ])
     
-    bitcrushed_audio = board(x, sr)
+    bitcrushed_audio = board(x, 16000)
     print("Bitcrushed audio")
-    display(IPython.display.Audio(data = bitcrushed_audio, rate=sr))
+    display(IPython.display.Audio(data = bitcrushed_audio, rate=16000))
     
-    plot_waveform(bitcrushed_audio, sr, "Bitcrushed Waveform")
+    plot_waveform(bitcrushed_audio, 16000, "Bitcrushed Waveform")
     
     
     
@@ -509,7 +411,6 @@ def process_data(data, sr):
 
     return X, label_list, file_id_list
 
-# process all the data!
 
 
 
@@ -540,7 +441,9 @@ def plot_features(X_train, y_train, feature_x, feature_y,
     plt.grid()
     plt.legend()
     plt.show()
-"""
+
+if __name__ == "__main__":
+    run_main()
 
 
     

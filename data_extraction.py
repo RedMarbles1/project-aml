@@ -1,9 +1,12 @@
+import hashlib
+from pathlib import Path
+import pandas as pd
 import soundfile as sf
 import numpy as np
 import matplotlib.pyplot as plt
 from glob import glob
 from os.path import join
-import os
+from datasets import load_from_disk, load_dataset, concatenate_datasets, Audio
 from tqdm import tqdm
 from pedalboard import Pedalboard, Distortion, Clipping
 import librosa
@@ -11,9 +14,8 @@ import librosa
 
 TARGET_SR = 16000
 ALGORITHMS = ["Clipping", "Distortion", "Asymmetric"]
-STRENGTHS = ["LIGHT", "MEDIUM", "HEAVY"]
 FEATURE_NAMES = ["mean_centroid","std_centroid","mean_bandwidth", "std_bandwidth","mean_rolloff","std_rolloff","mean_flatness","std_flatness","mean_contrast","std_contrast","mean_zcr","std_zcr","mean_rms","std_rms"]
-
+np.random.seed(42)
 
 
 # The dataset was already split into test train and val, but we want to do this ourselves
@@ -29,25 +31,25 @@ def get_data():
     return combined_files
 
 def inspect_data(combined_files):
-    # Inspect sample rates 
+    # Inspect sample rates
     sample_rates = []
-    
+
     for file_path in combined_files:
         info = sf.info(file_path)
         sample_rates.append(info.samplerate)
-    
+
     print("Unique sample rates:", np.unique(sample_rates))
     print("Total number of recordings:", len(combined_files))
     print()
-    
+
     # Inspect duration of files
-    
+
     durations = []
-    
+
     for file_path in combined_files:
         info = sf.info(file_path)
         durations.append(info.duration)
-    
+
     print(f"Minimum duration: {np.min(durations):.2f} seconds")
     print(f"Maximum duration: {np.max(durations):.2f} seconds")
     print(f"Mean duration: {np.mean(durations):.2f} seconds")
@@ -60,11 +62,154 @@ def inspect_data(combined_files):
     plt.ylabel('Number of occurrences')
     plt.savefig("results/duration_histogram.png")
     plt.close()
-    
+
     # Audio clips are of varied lengths so we should split to make them the same length
 
+# creates 5 second clips
+def generate_clips(dataset, sample_rate):
+    split_audio = []
+    o = 1
+    samples_per_clip = int(sample_rate * 5)
+    for dict in tqdm(dataset):
+
+        audio_array = dict["audio"]
+        num_clips = len(audio_array) // samples_per_clip
 
 
+
+        for i in range(num_clips):
+
+            # Calculate starting and ending samples
+            start = i * samples_per_clip
+            end = start + samples_per_clip
+
+            # Extract audio section
+            clip = audio_array[start:end]
+
+            split_audio.append({"audio":clip,
+                                "filename":dict["filename"],
+                                "clip_number":o
+                                })
+        o += 1
+    return split_audio
+
+def cleanup_dataset_and_convert_to_numpy(dataset):
+    # Resample to 16000, reduce channels to mono
+    dataset = dataset.cast_column("audio", Audio(sampling_rate=16000, num_channels=1))
+    dataset_new = []
+    short_audio = 0
+    invalid_audio = 0
+    quiet_audio = 0
+    duplicate_audio = 0
+    hashes = []
+    i = 0
+    for row in tqdm(dataset):
+        # Convert from AudioDecoder into numpy array
+        samples = row["audio"].get_all_samples()
+        samples_np = samples.data[0].numpy()
+        filename = row["name"]
+
+        # Check if the audio array is valid (Please implement any future checks here)
+        if np.sqrt(np.mean(samples_np ** 2)) < 10 ** (-50 / 20):
+            quiet_audio += 1 # Skips clip if it is quieter than -50 decibels (RMS)
+            continue
+        if len(samples_np) < 5 * 16000:
+            short_audio += 1
+            continue
+        if not np.all(np.isfinite(samples_np)):
+            invalid_audio += 1
+            continue
+
+        sample_hash = hashlib.sha256(samples_np.tobytes()).hexdigest()
+        if sample_hash in hashes:
+            duplicate_audio += 1
+            continue
+        hashes.append(sample_hash)
+
+
+        # If none of the checks have failed, proceed onto peak normalisation and DC offset removal
+        samples_np = samples_np - np.mean(samples_np) # Remove DC offset
+        samples_np = samples_np / np.max(np.abs(samples_np)) # Peak normalisation
+        # Add to dataset array
+
+        dataset_new.append({
+            "audio": samples_np,
+            "filename": filename,
+            "clip_number": i
+        })
+        i+=1
+
+    print("Duplicated audio amount:", duplicate_audio)
+    print("Invalid audio amount:", invalid_audio)
+    print("Quiet audio amount:", quiet_audio)
+    print("Short audio amount:", short_audio)
+    return dataset_new
+
+def prepare_data():
+    # Loads dataset (loads it as one set by default so we can split later)
+    try:
+        # Attempt to load dataset from disk
+        dataset = load_from_disk("guitar_jam")
+    except FileNotFoundError:
+        # Download dataset and save to disk if above fails
+        dataset = load_dataset("Julian-br/GuitarJam", drop_labels=True)
+        dataset = concatenate_datasets([dataset[split] for split in dataset.keys()])
+        dataset.save_to_disk("guitar_jam")
+
+    # Add audio names into the dataset (It was supposed to be the full path but it is not)
+    dataset_paths = dataset.cast_column("audio", Audio(decode=False))
+    paths = []
+    for path in dataset_paths["audio"]:
+        paths.append(path["path"])
+    dataset = dataset.add_column("name",paths)
+    print(dataset.shape)
+    # Dataset inspection
+    sample_rates = []
+    durations = []
+    for row in dataset:
+        audio = row["audio"]
+        sample_rates.append(audio.metadata.sample_rate)
+        durations.append(audio.metadata.duration_seconds)
+
+    print("Unique sample rates:", np.unique(sample_rates))
+    print("Total number of recordings:", len(dataset))
+    print(f"Minimum duration: {np.min(durations):.2f} seconds")
+    print(f"Maximum duration: {np.max(durations):.2f} seconds")
+    print(f"Mean duration: {np.mean(durations):.2f} seconds")
+    print()
+
+    stats = {
+        "recordings": len(dataset),
+        "sample_rates": str(np.unique(sample_rates)),
+        "min_duration": np.min(durations),
+        "max_duration": np.max(durations),
+        "mean_duration": np.mean(durations),
+        "total_duration": np.sum(durations)
+    }
+
+    # Save output to csv
+    Path("results").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([stats]).to_csv(
+        "results/dataset_stats.csv",
+        index=False
+    )
+
+    # Plot histogram
+    plt.hist(durations, bins=30)
+    plt.xlabel('Length in Seconds')
+    plt.ylabel('Number of occurrences')
+    plt.title('Histogram of durations')
+    plt.savefig(
+        "results/duration_histogram.png",
+        dpi=300
+    )
+    plt.close()
+    dataset = dataset.shuffle()
+
+    dataset_np = cleanup_dataset_and_convert_to_numpy(dataset)
+    return dataset_np
+
+"""
 def audio_splitter(audio_array, sample_rate):
 
     samples_per_clip = int(sample_rate * 4.9)
@@ -95,11 +240,8 @@ def split_audio(combined_files):
     
         # Load audio
         audio_array, sr = sf.read(sample)
-    
-        if audio_array.ndim == 2:  # Convert stereo to mono
-            audio_array = audio_array.mean(axis=1) 
-        audio_array = audio_array - np.mean(audio_array) # Remove DC offset
-        audio_array = audio_array / np.max(np.abs(audio_array)) # Peak normalise
+
+ # Peak normalise
 
         # Split into 5-second clips
         clips = audio_splitter(audio_array, sr)
@@ -128,7 +270,7 @@ def split_audio(combined_files):
     print("Total 5-second clips:", len(dataset))  
 
     return dataset, clip_durations, sr
-    
+"""
 def plot_waveform(audio, sr, title) :
     t = np.linspace(0, len(audio)/sr, num=len(audio))
     plt.figure(figsize=(7, 2.5))
@@ -255,13 +397,11 @@ def apply_asymmetric(x, sr, strength) :
 
 from sklearn.model_selection import train_test_split
 
-def split_train_val_data(combined_files):
-    train_data, temp_data = train_test_split(combined_files,test_size=0.30, random_state=42,shuffle=True)
-    val_data, test_data = train_test_split(  temp_data, test_size=0.50,random_state=42,shuffle=True)
+def split_train_val_test_data(dataset):
+    train_data, temp_data = train_test_split(dataset,train_size=0.70,test_size=0.30, random_state=42,shuffle=True)
+    val_data, test_data = train_test_split(  temp_data,train_size=0.50, test_size=float(0.50),random_state=42,shuffle=True)
     return train_data, val_data, test_data
 
-def rms_match(distorted, clean):
-    return distorted * np.sqrt(np.mean(clean ** 2)) / np.sqrt(np.mean(distorted ** 2))
 
 # this function applies distortion to have the dataset
 def apply_distortions(data, sr) :
@@ -309,9 +449,8 @@ def apply_distortions(data, sr) :
 
 # apply distortions to train val and test data
 
-
-
-
+def rms_match(distorted, clean):
+    return distorted * np.sqrt(np.mean(clean ** 2)) / np.sqrt(np.mean(distorted ** 2))
 
 
 def label_data(dist_types, dist_strengths):
@@ -379,7 +518,6 @@ def extract_features(x, sr):
         np.mean(zcr), np.std(zcr),
         np.mean(rms), np.std(rms),        
     ]
-
     return np.stack(features)
 
 def extract_mel(x, sr):
@@ -399,7 +537,7 @@ def process_data(data, sr):
     mel_list = []
 
     for clip in tqdm(data):
-        for n in apply_distortions([clip], sr):
+        for n in tqdm(apply_distortions([clip], sr)):
 
             # Extract audio features
             features = extract_features(n["audio"], TARGET_SR)

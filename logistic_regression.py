@@ -22,9 +22,7 @@ def run_LR(X_train, y_train, X_val, y_val):
     def print_accuracy(X_sc, y, split):
         lr_pred = lr_model.predict(X_sc)
         lr_acc = 100*round(sklearn.metrics.accuracy_score(y, lr_pred), 2)
-        lr_cm = sklearn.metrics.confusion_matrix(y, lr_pred)
         print(f"{split} accuracy with logistic regression: {lr_acc}%")
-        print(f"The confusion matrix for {split} is \n {lr_cm} \n")
     
     print_accuracy(X_train_sc, y_train, "Train")
     

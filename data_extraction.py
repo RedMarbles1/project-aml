@@ -90,7 +90,7 @@ def generate_clips(dataset, sample_rate):
                                 "filename":dict["filename"],
                                 "clip_number":o
                                 })
-        o += 1
+            o += 1
     return split_audio
 
 def cleanup_dataset_and_convert_to_numpy(dataset):
@@ -204,7 +204,7 @@ def prepare_data():
         dpi=300
     )
     plt.close()
-    dataset = dataset.shuffle()
+    dataset = dataset.shuffle(seed=42)
 
     dataset_np = cleanup_dataset_and_convert_to_numpy(dataset)
     return dataset_np
@@ -413,7 +413,7 @@ def apply_distortions(data, sr) :
 
     for n in data :
         audio = n["audio"]
-        clean_audio = librosa.resample(audio, orig_sr = sr, target_sr = TARGET_SR)
+        clean_audio = audio
 
         # Store undistorted recording    
         distorted_data.append({
@@ -433,7 +433,6 @@ def apply_distortions(data, sr) :
                 elif a == "Asymmetric":
                     distorted_audio = apply_asymmetric(audio, sr, b)
 
-                distorted_audio = librosa.resample(distorted_audio, orig_sr=sr, target_sr=TARGET_SR)
                 distorted_audio = rms_match(distorted_audio, clean_audio)
 
                 # Store distorted recording
@@ -536,8 +535,8 @@ def process_data(data, sr):
     strength_list = []
     mel_list = []
 
-    for clip in tqdm(data):
-        for n in tqdm(apply_distortions([clip], sr)):
+    for clip in tqdm(data, desc="extracting features"):
+        for n in apply_distortions([clip], sr):
 
             # Extract audio features
             features = extract_features(n["audio"], TARGET_SR)

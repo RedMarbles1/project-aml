@@ -2,6 +2,9 @@ import sklearn
 from sklearn.metrics import accuracy_score, balanced_accuracy_score
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import StandardScaler
+import matplotlib.pyplot as plt
+from main import save
+
 
 def run_knn(X_train, y_train, X_val, y_val):
 
@@ -18,6 +21,7 @@ def run_knn(X_train, y_train, X_val, y_val):
     #k-NN sweep
     k_values = [1, 3, 5, 9, 15, 21] #k values to test.
     knn_models = {} #
+    knn_train_accs = {}
     knn_validation_accs = {}
 
 
@@ -29,9 +33,16 @@ def run_knn(X_train, y_train, X_val, y_val):
         #Modele models
         knn_models[k] = knn #Saving each fitted model with it's respective k value
         knn_validation_accs[k] = balanced_accuracy_score(y_val, validation_predicition) #Checks the model's prediction against the y_val (correct answers)
-        train_acc = accuracy_score(y_train, knn.predict(X_train_sc)) # One time training accuracy score, for transparency.
-        print(f'k={k}  Training acc: {train_acc}')
+        knn_train_accs[k] = accuracy_score(y_train, knn.predict(X_train_sc)) # One time training accuracy score, for transparency.
+        print(f'k={k}  Training acc: {knn_train_accs[k]}')
         print(f'Validation balanced acc: {knn_validation_accs[k]}') #Display
+
+
+    fig, ax = plt.subplots(figsize=(6, 3.5))
+    ax.plot(list(knn_validation_accs), list(knn_validation_accs.values()), marker="o", label="validation")
+    ax.plot(list(knn_train_accs), list(knn_train_accs.values()), marker="o", label="train")
+    ax.set_xlabel("k"); ax.set_ylabel("balanced accuracy"); ax.legend(); ax.grid(alpha=0.3)
+    save(fig, "knn_k_sweep.png")
 
     best_k = max(knn_validation_accs, key=knn_validation_accs.get) #Finds the k with it's corresponding value the highest.
     best_knn = knn_models[best_k] #retrives the best k model

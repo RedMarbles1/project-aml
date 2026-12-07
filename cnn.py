@@ -123,7 +123,7 @@ def save_curve(history, held_out, path):
     plt.close()
 
 
-def run_cnn(X_train, y_train, X_val, y_val):
+def run_cnn(X_train, y_train, X_val, y_val, held_out):
     X_train = torch.as_tensor(X_train, dtype=torch.float32)
     X_val = torch.as_tensor(X_val, dtype=torch.float32)
     if X_train.ndim == 3:
@@ -156,6 +156,7 @@ def run_cnn(X_train, y_train, X_val, y_val):
         model, history, epoch, score = fit(
             X_train, y_train, X_val, y_val, learning_rate, MAX_EPOCHS, device
         )
+        save_curve(history, held_out, f"results/cnn_curves/cnn_curve_lr{learning_rate}_{epoch}_{held_out}.png")
         print(f"  best epoch {epoch}; validation balanced accuracy {score:.4f}")
         if winner is None or score > winner["score"]:
             winner = {

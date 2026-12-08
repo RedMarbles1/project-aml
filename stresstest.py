@@ -24,9 +24,9 @@ for effect_name, effect in effects.items():
     X = []
     for clip in test_data:
         clean = clip["audio"]
-        up = librosa.resample(clean, orig_sr=sr, target_sr=4 * sr)          # same 4x oversampling as training
-        y = Pedalboard([effect])(up.astype(np.float32), 4 * sr)
-        y = librosa.resample(y, orig_sr=4 * sr, target_sr=sr)
+        up = librosa.resample(clean, orig_sr=sr, target_sr= sr)          # same 4x oversampling as training
+        y = Pedalboard([effect])(up.astype(np.float32), sr)
+        y = librosa.resample(y, orig_sr= sr, target_sr=sr)
         y = de.rms_match(y, clean)                                            # same loudness (RMS) as the clean clip
         X.append(de.extract_features(y, sr))
     X = np.array(X)

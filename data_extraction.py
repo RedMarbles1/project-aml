@@ -316,18 +316,18 @@ def apply_distortions(data, sr) :
                 })
         
         # Distort at 4x the sample rate so high-pitched waves from distortion are removed, not turned into fake noise (anti-aliasing)
-        audio_up = librosa.resample(audio, orig_sr = sr, target_sr = 4 * sr)
+        audio_up = librosa.resample(audio, orig_sr = sr, target_sr = sr)
 
         for a in algorithm:
             for b in strength:
                 if a == "Distortion":
-                    distorted_audio = apply_distortion(audio_up,4 * sr,b)
+                    distorted_audio = apply_distortion(audio_up, sr,b)
                 elif a == "Clipping":
-                    distorted_audio = apply_clipping(audio_up,4 * sr, b)
+                    distorted_audio = apply_clipping(audio_up, sr, b)
                 elif a == "Asymmetric":
-                    distorted_audio = apply_asymmetric(audio_up, 4 * sr, b)
+                    distorted_audio = apply_asymmetric(audio_up, sr, b)
 
-                distorted_audio = librosa.resample(distorted_audio, orig_sr=4 * sr, target_sr=TARGET_SR)
+                distorted_audio = librosa.resample(distorted_audio, orig_sr= sr, target_sr=TARGET_SR)
                 distorted_audio = rms_match(distorted_audio, clean_audio)
 
                 # Store distorted recording

@@ -1,49 +1,49 @@
 effect,held_out,model,percent_predicted_distorted
 Low-pass filter (not distortion: removes high frequencies),Clipping,dummy,100.0
-Low-pass filter (not distortion: removes high frequencies),Clipping,knn,80.8695652173913
-Low-pass filter (not distortion: removes high frequencies),Clipping,logistic_regression,50.43478260869565
+Low-pass filter (not distortion: removes high frequencies),Clipping,knn,22.17391304347826
+Low-pass filter (not distortion: removes high frequencies),Clipping,logistic_regression,0.43478260869565216
 Low-pass filter (not distortion: removes high frequencies),Distortion,dummy,100.0
-Low-pass filter (not distortion: removes high frequencies),Distortion,knn,75.65217391304347
-Low-pass filter (not distortion: removes high frequencies),Distortion,logistic_regression,40.0
+Low-pass filter (not distortion: removes high frequencies),Distortion,knn,16.956521739130434
+Low-pass filter (not distortion: removes high frequencies),Distortion,logistic_regression,0.0
 Low-pass filter (not distortion: removes high frequencies),Asymmetric,dummy,100.0
-Low-pass filter (not distortion: removes high frequencies),Asymmetric,knn,81.30434782608695
-Low-pass filter (not distortion: removes high frequencies),Asymmetric,logistic_regression,52.60869565217391
+Low-pass filter (not distortion: removes high frequencies),Asymmetric,knn,17.391304347826086
+Low-pass filter (not distortion: removes high frequencies),Asymmetric,logistic_regression,0.43478260869565216
 Low-pass filter (not distortion: removes high frequencies),None,dummy,100.0
-Low-pass filter (not distortion: removes high frequencies),None,knn,82.6086956521739
-Low-pass filter (not distortion: removes high frequencies),None,logistic_regression,52.60869565217391
+Low-pass filter (not distortion: removes high frequencies),None,knn,23.91304347826087
+Low-pass filter (not distortion: removes high frequencies),None,logistic_regression,0.0
 Compressor (not distortion: evens out loud and quiet parts),Clipping,dummy,100.0
-Compressor (not distortion: evens out loud and quiet parts),Clipping,knn,100.0
-Compressor (not distortion: evens out loud and quiet parts),Clipping,logistic_regression,100.0
+Compressor (not distortion: evens out loud and quiet parts),Clipping,knn,93.47826086956522
+Compressor (not distortion: evens out loud and quiet parts),Clipping,logistic_regression,53.47826086956522
 Compressor (not distortion: evens out loud and quiet parts),Distortion,dummy,100.0
-Compressor (not distortion: evens out loud and quiet parts),Distortion,knn,100.0
-Compressor (not distortion: evens out loud and quiet parts),Distortion,logistic_regression,100.0
+Compressor (not distortion: evens out loud and quiet parts),Distortion,knn,76.52173913043478
+Compressor (not distortion: evens out loud and quiet parts),Distortion,logistic_regression,33.91304347826087
 Compressor (not distortion: evens out loud and quiet parts),Asymmetric,dummy,100.0
-Compressor (not distortion: evens out loud and quiet parts),Asymmetric,knn,100.0
-Compressor (not distortion: evens out loud and quiet parts),Asymmetric,logistic_regression,100.0
+Compressor (not distortion: evens out loud and quiet parts),Asymmetric,knn,90.0
+Compressor (not distortion: evens out loud and quiet parts),Asymmetric,logistic_regression,72.17391304347827
 Compressor (not distortion: evens out loud and quiet parts),None,dummy,100.0
-Compressor (not distortion: evens out loud and quiet parts),None,knn,100.0
-Compressor (not distortion: evens out loud and quiet parts),None,logistic_regression,100.0
+Compressor (not distortion: evens out loud and quiet parts),None,knn,90.0
+Compressor (not distortion: evens out loud and quiet parts),None,logistic_regression,57.391304347826086
 Bitcrush (distortion type never seen in training),Clipping,dummy,100.0
-Bitcrush (distortion type never seen in training),Clipping,knn,54.78260869565217
-Bitcrush (distortion type never seen in training),Clipping,logistic_regression,37.826086956521735
+Bitcrush (distortion type never seen in training),Clipping,knn,100.0
+Bitcrush (distortion type never seen in training),Clipping,logistic_regression,86.95652173913044
 Bitcrush (distortion type never seen in training),Distortion,dummy,100.0
-Bitcrush (distortion type never seen in training),Distortion,knn,71.30434782608695
-Bitcrush (distortion type never seen in training),Distortion,logistic_regression,40.869565217391305
+Bitcrush (distortion type never seen in training),Distortion,knn,100.0
+Bitcrush (distortion type never seen in training),Distortion,logistic_regression,81.30434782608695
 Bitcrush (distortion type never seen in training),Asymmetric,dummy,100.0
-Bitcrush (distortion type never seen in training),Asymmetric,knn,56.086956521739125
-Bitcrush (distortion type never seen in training),Asymmetric,logistic_regression,34.34782608695652
+Bitcrush (distortion type never seen in training),Asymmetric,knn,87.39130434782608
+Bitcrush (distortion type never seen in training),Asymmetric,logistic_regression,90.8695652173913
 Bitcrush (distortion type never seen in training),None,dummy,100.0
-Bitcrush (distortion type never seen in training),None,knn,55.21739130434783
-Bitcrush (distortion type never seen in training),None,logistic_regression,46.95652173913044
+Bitcrush (distortion type never seen in training),None,knn,85.21739130434783
+Bitcrush (distortion type never seen in training),None,logistic_regression,87.39130434782608
 Mild clipping at -3 dB (recording level set slightly too high),Clipping,dummy,100.0
-Mild clipping at -3 dB (recording level set slightly too high),Clipping,knn,99.56521739130434
-Mild clipping at -3 dB (recording level set slightly too high),Clipping,logistic_regression,99.1304347826087
+Mild clipping at -3 dB (recording level set slightly too high),Clipping,knn,36.95652173913043
+Mild clipping at -3 dB (recording level set slightly too high),Clipping,logistic_regression,6.521739130434782
 Mild clipping at -3 dB (recording level set slightly too high),Distortion,dummy,100.0
-Mild clipping at -3 dB (recording level set slightly too high),Distortion,knn,99.1304347826087
-Mild clipping at -3 dB (recording level set slightly too high),Distortion,logistic_regression,98.69565217391305
+Mild clipping at -3 dB (recording level set slightly too high),Distortion,knn,27.391304347826086
+Mild clipping at -3 dB (recording level set slightly too high),Distortion,logistic_regression,4.782608695652174
 Mild clipping at -3 dB (recording level set slightly too high),Asymmetric,dummy,100.0
-Mild clipping at -3 dB (recording level set slightly too high),Asymmetric,knn,99.56521739130434
-Mild clipping at -3 dB (recording level set slightly too high),Asymmetric,logistic_regression,99.1304347826087
+Mild clipping at -3 dB (recording level set slightly too high),Asymmetric,knn,37.826086956521735
+Mild clipping at -3 dB (recording level set slightly too high),Asymmetric,logistic_regression,9.565217391304348
 Mild clipping at -3 dB (recording level set slightly too high),None,dummy,100.0
-Mild clipping at -3 dB (recording level set slightly too high),None,knn,99.56521739130434
-Mild clipping at -3 dB (recording level set slightly too high),None,logistic_regression,100.0
+Mild clipping at -3 dB (recording level set slightly too high),None,knn,40.0
+Mild clipping at -3 dB (recording level set slightly too high),None,logistic_regression,6.086956521739131

@@ -421,8 +421,8 @@ def extract_mel(x, sr):
 def load_ext():
     ext_clean_folder = "ext_audio/clean_audio"
     ext_distorted_folder = "ext_audio/distorted_audio"
-    clean_files = glob(os.path.join(ext_clean_folder, "*.m4a"))
-    distorted_files = glob(os.path.join(ext_distorted_folder, "*.m4a"))
+    clean_files = glob(os.path.join(ext_clean_folder, "*.wav"))
+    distorted_files = glob(os.path.join(ext_distorted_folder, "*.wav"))
 
     data_list = []
 

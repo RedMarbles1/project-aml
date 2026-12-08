@@ -427,9 +427,9 @@ def load_ext():
     data_list = []
 
     for file in clean_files:
-        data_list.append({"audio":librosa.load(file, sr=16000, mono=True), "label":0, "filename":os.path.basename(file)})
+        data_list.append({"audio":librosa.load(file, sr=16000, mono=True)[0], "label":0, "filename":os.path.basename(file)})
     for file in distorted_files:
-        data_list.append({"audio": librosa.load(file, sr=16000, mono=True), "label": 1, "filename": os.path.basename(file)})
+        data_list.append({"audio": librosa.load(file, sr=16000, mono=True)[0], "label": 1, "filename": os.path.basename(file)})
 
     return data_list
 

@@ -59,14 +59,14 @@ def plot_class_counts(types, strengths):
     axes[0].set_ylabel("count")
     save(fig, "class_distribution.png")
 
-def plot_confusion(y_true, y_pred, name, held_out):
+def plot_confusion(y_true, y_pred, name, held_out, subset):
 
     fig, ax = plt.subplots(figsize=(4, 3.5))
     ConfusionMatrixDisplay.from_predictions(
         y_true, y_pred, display_labels=["clean", "distorted"],
         cmap="Blues", ax=ax)
-    ax.set_title(f"Confusion Matrix for {name} with {held_out} held out")
-    save(fig, f"confusion_{name}_{held_out}.png")
+    ax.set_title(f"Confusion Matrix for {name} with {held_out} held out ({subset})")
+    save(fig, f"confusion_{name}_{held_out}_{subset}.png")
 
 def plot_mel_examples(mels, types, strengths):
     rows = ["Clean", "Distortion", "Clipping", "Asymmetric"]
@@ -148,22 +148,34 @@ def plot_distortion_examples(examples):
     # Save the graph as well as displaying it.
     Path("results").mkdir(parents=True, exist_ok=True)
     plt.savefig("results/distortion_comparison.png", dpi=300)
+    plt.close()
 
 # External evaluation
-def evaluate_ext(models, X_ext, y_ext, ext_mels):
+def evaluate_ext(models, X_ext, y_ext, ext_mels, ext_ids):
     rows = []
+    file_rows = []
     for (held_out, name), (model, scaler) in models.items():
         if name == "cnn":
             X_in = ext_mels
         else:
             X_in = X_ext if scaler is None else scaler.transform(X_ext)
         preds = model.predict(X_in)
+        tn, fp, fn, tp = sklearn.metrics.confusion_matrix(y_ext, preds, labels=[0, 1]).ravel()
         rows.append({
             "held_out_distortion": held_out,
             "model": name,
             "ext_accuracy": sklearn.metrics.accuracy_score(y_ext, preds),
             "ext_balanced_accuracy": sklearn.metrics.balanced_accuracy_score(y_ext, preds),
+            "recall_distorted": tp / (tp + fn),
+            "false_positive_rate": fp / (fp + tn),
+            "TN": tn, "FP": fp, "FN": fn, "TP": tp,
         })
+        # Failure analysis: % of each recording's clips predicted distorted
+        for f in np.unique(ext_ids):
+            file_rows.append({"held_out_distortion": held_out, "model": name, "file": f,
+                              "true_label": int(y_ext[ext_ids == f][0]),
+                              "percent_predicted_distorted": 100 * np.mean(preds[ext_ids == f])})
+    pd.DataFrame(file_rows).to_csv("results/ext_per_file.csv", index=False)
     return pd.DataFrame(rows)
 
 def run_main():
@@ -173,6 +185,7 @@ def run_main():
         train_data = de.generate_clips(train_data, 16000)
         test_data = de.generate_clips(test_data, 16000)
         val_data = de.generate_clips(val_data, 16000)
+        de.example_processing(test_data[0]["audio"], 16000)
 
         clip = train_data[0]  # one 5-second clip dict
         examples = de.apply_distortions([clip], 16000)
@@ -206,6 +219,7 @@ def run_main():
     plot_feature_distributions(X_train, y_train, feature_names, train_types)
     plot_correlation(X_train, feature_names)
     plot_class_counts(train_types, train_strengths)
+    plot_mel_examples(train_mels, train_types, train_strengths)
     df = pd.DataFrame(X_train, columns = feature_names)
     
     df.head()
@@ -213,28 +227,34 @@ def run_main():
     strength_rows = []
     trained_models = {}
 
-    for held_out in de.ALGORITHMS:
+    for held_out in de.ALGORITHMS + ["None"]:
         train_mask = train_types != held_out
         val_mask = val_types != held_out
-        test_mask = (test_types == "Clean") | (test_types == held_out)
+        test_masks = {"familiar": test_types != held_out}
+        if held_out != "None":
+            test_masks["unseen"] = (test_types == "Clean") | (test_types == held_out)
 
         X_train_fold, y_train_fold = X_train[train_mask], y_train[train_mask]
         X_val_fold, y_val_fold = X_val[val_mask], y_val[val_mask]
-        X_test_fold, y_test_fold = X_test[test_mask], y_test[test_mask]
-        def record_result(name, model, scaler, params, val_score, X_test_input, y_test_fold):
+        def record_result(name, model, scaler, params, val_score, X_test_input, y_test_fold, subset, test_mask):
             if scaler is not None:
                 X_test_input = scaler.transform(X_test_input)
             predictions = model.predict(X_test_input)
+            tn, fp, fn, tp = sklearn.metrics.confusion_matrix(y_test_fold, predictions, labels=[0, 1]).ravel()
             comparison_rows.append({
                 "held_out_distortion": held_out,
                 "model": name,
+                "subset": subset,
                 "parameters": str(params),
                 "validation_balanced_accuracy": val_score,
                 "test_accuracy": sklearn.metrics.accuracy_score(y_test_fold, predictions),
                 "test_balanced_accuracy": sklearn.metrics.balanced_accuracy_score(
                     y_test_fold, predictions
-                ),})
-            strengths = test_strengths[test_mask]  # <-- add
+                ),
+                "recall_distorted": tp / (tp + fn),
+                "false_positive_rate": fp / (fp + tn),
+                "TN": tn, "FP": fp, "FN": fn, "TP": tp,})
+            strengths = test_strengths[test_mask]
             for s in ("LIGHT", "MEDIUM", "HEAVY"):
                 mask = (strengths == s) | (strengths == "NONE")
                 if len(np.unique(y_test_fold[mask])) < 2:
@@ -242,47 +262,66 @@ def run_main():
                 strength_rows.append({
                     "held_out_distortion": held_out,
                     "model": name,
+                    "subset": subset,
                     "strength": s,
                     "balanced_accuracy": sklearn.metrics.balanced_accuracy_score(
                         y_test_fold[mask], predictions[mask]),
                 })
-            plot_confusion(y_test_fold, predictions, name, held_out)
+            plot_confusion(y_test_fold, predictions, name, held_out, subset)
 
         classical_models = ({"dummy": dum.dummy_classifier, "knn": knn.run_knn, "logistic_regression": LR.run_LR})
 
         print(f"Held out: {held_out}")
-        for name, run_model in classical_models:
+        models = {}
+        for name, run_model in classical_models.items():
             model, scaler, params, val_score = run_model(
                 X_train_fold, y_train_fold, X_val_fold, y_val_fold
             )
-            record_result(name, model, scaler, params, val_score, X_test_fold)
+            for subset, test_mask in test_masks.items():
+                record_result(name, model, scaler, params, val_score, X_test[test_mask], y_test[test_mask], subset, test_mask)
             trained_models[(held_out, name)] = (model, scaler)
+            models[name] = (model, scaler, params, val_score)
+        pickle.dump(models, open(f"results/models_heldout_{held_out}.pkl", "wb"))   # for stress_test.py
+        if held_out == "None":   # final model for predict.py, chosen on validation
+            best = max(models, key=lambda m: models[m][3])
+            pickle.dump({"name": best, "model": models[best][0], "scaler": models[best][1]},
+                        open("results/final_model.pkl", "wb"))
 
         model, scaler, params, val_score = cnn.run_cnn(
             train_mels[train_mask], y_train_fold,
             val_mels[val_mask], y_val_fold, held_out
         )
-        record_result("cnn", model, scaler, params, val_score, test_mels[test_mask])# Scale the data and apply dummy classifier
+        for subset, test_mask in test_masks.items():
+            record_result("cnn", model, scaler, params, val_score, test_mels[test_mask], y_test[test_mask], subset, test_mask)
         trained_models[(held_out, "cnn")] = (model, scaler)
 
 
     comparison = pd.DataFrame(comparison_rows)
     comparison.to_csv("results/held_out_comparison.csv", index=False)
-    pivot = comparison.pivot(index="held_out_distortion", columns="model", values="validation_balanced_accuracy")
+    unseen = comparison[comparison["subset"] == "unseen"]
+    pivot = unseen.pivot(index="held_out_distortion", columns="model", values="test_balanced_accuracy")
     ax = pivot.plot.bar(figsize=(10, 4), alpha=0.85)
     ax.set_ylabel("Test balanced accuracy")
     ax.set_xlabel("Held out distortion")
     ax.grid(axis="y", alpha=0.3)
     save(ax.figure, "model_comparison.png")
 
-    plot_strength_breakdown(strength_rows)
+    plot_strength_breakdown([r for r in strength_rows if r["subset"] == "unseen"])
+    pd.DataFrame(strength_rows).to_csv("results/strength_breakdown.csv", index=False)
     print("\nHeld-out distortion results:")
     print(comparison.to_string(index=False))
+
+    # Generalisation gap = familiar - unseen balanced accuracy
+    gap = comparison.pivot_table(index=["held_out_distortion", "model"], columns="subset",
+                                 values="test_balanced_accuracy")
+    gap["generalisation_gap"] = gap["familiar"] - gap["unseen"]
+    gap.to_csv("results/generalisation_gap.csv")
+    print(gap)
 
     # External evaluation
     ext = de.load_ext()
     X_ext, y_ext, ext_ids, ext_mels = de.process_ext_data(ext, 16000)
-    ext_comparison = evaluate_ext(trained_models, X_ext, y_ext, ext_mels)
+    ext_comparison = evaluate_ext(trained_models, X_ext, y_ext, ext_mels, ext_ids)
     ext_comparison.to_csv("results/ext_comparison.csv", index=False)
     print("\nExternal audio results:")
     print(ext_comparison.to_string(index=False))
@@ -290,6 +329,3 @@ def run_main():
 
 if __name__ == "__main__":
     run_main()
-
-
-    

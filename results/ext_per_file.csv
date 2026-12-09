@@ -73,10 +73,10 @@ Distortion,cnn,phone_clean_01.wav,0,66.66666666666666
 Distortion,cnn,phone_clean_02.wav,0,16.666666666666664
 Distortion,cnn,phone_clean_03.wav,0,0.0
 Distortion,cnn,phone_clean_04.wav,0,60.0
-Distortion,cnn,phone_clean_05.wav,0,80.0
-Distortion,cnn,phone_dist_01.wav,1,12.5
-Distortion,cnn,phone_dist_02.wav,1,87.5
-Distortion,cnn,phone_dist_03.wav,1,57.14285714285714
+Distortion,cnn,phone_clean_05.wav,0,40.0
+Distortion,cnn,phone_dist_01.wav,1,0.0
+Distortion,cnn,phone_dist_02.wav,1,75.0
+Distortion,cnn,phone_dist_03.wav,1,42.857142857142854
 Distortion,cnn,phone_dist_04.wav,1,0.0
 Distortion,cnn,phone_dist_05.wav,1,0.0
 Asymmetric,dummy,phone_clean_01.wav,0,100.0
@@ -109,7 +109,7 @@ Asymmetric,logistic_regression,phone_dist_02.wav,1,75.0
 Asymmetric,logistic_regression,phone_dist_03.wav,1,100.0
 Asymmetric,logistic_regression,phone_dist_04.wav,1,100.0
 Asymmetric,logistic_regression,phone_dist_05.wav,1,100.0
-Asymmetric,cnn,phone_clean_01.wav,0,66.66666666666666
+Asymmetric,cnn,phone_clean_01.wav,0,88.88888888888889
 Asymmetric,cnn,phone_clean_02.wav,0,83.33333333333334
 Asymmetric,cnn,phone_clean_03.wav,0,80.0
 Asymmetric,cnn,phone_clean_04.wav,0,100.0
@@ -149,9 +149,9 @@ None,logistic_regression,phone_dist_02.wav,1,87.5
 None,logistic_regression,phone_dist_03.wav,1,100.0
 None,logistic_regression,phone_dist_04.wav,1,100.0
 None,logistic_regression,phone_dist_05.wav,1,100.0
-None,cnn,phone_clean_01.wav,0,88.88888888888889
+None,cnn,phone_clean_01.wav,0,100.0
 None,cnn,phone_clean_02.wav,0,100.0
-None,cnn,phone_clean_03.wav,0,80.0
+None,cnn,phone_clean_03.wav,0,100.0
 None,cnn,phone_clean_04.wav,0,100.0
 None,cnn,phone_clean_05.wav,0,100.0
 None,cnn,phone_dist_01.wav,1,100.0

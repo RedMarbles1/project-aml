@@ -44,6 +44,7 @@ def generate_clips(dataset, sample_rate):
             clip = audio_array[start:end]
             # Skip near-silent clips (quieter than -50 dB RMS)
             if np.sqrt(np.mean(clip ** 2)) < 10 ** (-50 / 20):
+                print("Clip skipped because too short!")
                 continue
             split_audio.append({"audio":clip,
                                 "filename":dict["filename"],

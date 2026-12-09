@@ -12,26 +12,32 @@ def run_LR(X_train, y_train, X_val, y_val):
     X_train_sc = scaler.transform(X_train)
     X_val_sc = scaler.transform(X_val)
     
-    # Fit the logistic regression model
-    
-    lr_model = sklearn.linear_model.LogisticRegression(class_weight="balanced", max_iter = 5000)
-    lr_model.fit(X_train_sc, y_train)
-    
+
+
     # Get accuracies on train test and val
     
-    def print_accuracy(X_sc, y, split):
+    def print_accuracy(X_sc, y, split, c_value):
         lr_pred = lr_model.predict(X_sc)
-        lr_acc = 100*round(sklearn.metrics.accuracy_score(y, lr_pred), 2)
-        print(f"{split} accuracy with logistic regression: {lr_acc}%")
+        lr_acc = 100*round(sklearn.metrics.balanced_accuracy_score(y, lr_pred), 2)
+        print(f"{split} balanced accuracy with logistic regression: {lr_acc}% for C: {c_value} ")
+
+    # Fit the logistic regression model
+    best_c = 0
+    best_model = None
+    best_val_score = 0
+    for c_value in [0.01, 0.1, 1, 10]:
+        lr_model = sklearn.linear_model.LogisticRegression(C=c_value,class_weight="balanced", max_iter=5000, penalty="l2")
+        lr_model.fit(X_train_sc, y_train)
+        print_accuracy(X_train_sc, y_train, "Train", c_value)
+        print_accuracy(X_val_sc, y_val, "Validation", c_value)
+        val_score = balanced_accuracy_score(y_val, lr_model.predict(X_val_sc))
+        if val_score > best_val_score:
+            best_c = c_value
+            best_model = lr_model
+            best_val_score = val_score
     
-    print_accuracy(X_train_sc, y_train, "Train")
     
-    print_accuracy(X_val_sc, y_val, "Validation")
-    
-    
-    
-    # Use this for further invesetigation on efficiency of model
-    lr_val_prob = lr_model.predict_proba(X_val_sc)
-    val_score = balanced_accuracy_score(y_val, lr_model.predict(X_val_sc))
+
+
     return lr_model, scaler, "C=1 (default)", val_score
 

@@ -293,7 +293,6 @@ def run_main():
                           test_mels[test_mask], y_test[test_mask], subset, test_mask)
 
         cnn_model.cpu()  # so the pickle loads without CUDA/MPS
-        trained_models[(held_out, "cnn")] = (cnn_model, cnn_scaler)
         models["cnn"] = (cnn_model, cnn_scaler, cnn_params, cnn_val)
 
         # serialise ALL FOUR models — previously done before the CNN existed
@@ -306,7 +305,7 @@ def run_main():
                          "model": models[best][0],
                          "scaler": models[best][1]},
                         open("results/final_model.pkl", "wb"))
-        trained_models[(held_out, "cnn")] = (model, scaler)
+        trained_models[(held_out, "cnn")] = (cnn_model, cnn_scaler)
 
 
     comparison = pd.DataFrame(comparison_rows)

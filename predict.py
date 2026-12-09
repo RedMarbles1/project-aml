@@ -29,8 +29,7 @@ for clip in clips:
         x = de.extract_mel(clip["audio"], de.TARGET_SR)   # (1, 64, T)
     else:
         x = de.extract_features(clip["audio"], de.TARGET_SR).reshape(1, -1)
-        if scaler is not None:
-            x = scaler.transform(x)
+        x = scaler.transform(x)
     predictions.append(model.predict(x)[0])
 
 print("Model:", saved["name"])

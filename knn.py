@@ -32,7 +32,7 @@ def run_knn(X_train, y_train, X_val, y_val):
         #Modele models
         knn_models[k] = knn #Saving each fitted model with it's respective k value
         knn_validation_accs[k] = balanced_accuracy_score(y_val, validation_predicition) #Checks the model's prediction against the y_val (correct answers)
-        knn_train_accs[k] = accuracy_score(y_train, knn.predict(X_train_sc)) # One time training accuracy score, for transparency.
+        knn_train_accs[k] = balanced_accuracy_score(y_train, knn.predict(X_train_sc)) # One time training accuracy score, for transparency.
         print(f'k={k}  Training acc: {knn_train_accs[k]}')
         print(f'Validation balanced acc: {knn_validation_accs[k]}') #Display
 

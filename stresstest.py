@@ -6,6 +6,7 @@ import pandas as pd
 import librosa
 from pedalboard import Pedalboard, Compressor, LowpassFilter, Bitcrush, Clipping
 import data_extraction as de
+import cnn
 
 dataset = de.prepare_data()
 train_data, val_data, test_data = de.split_train_val_test_data(dataset)
@@ -21,23 +22,25 @@ effects = {
 
 rows = []
 for effect_name, effect in effects.items():
-    X = []
+    feats, mels = [], []
     for clip in test_data:
         clean = clip["audio"]
-        up = librosa.resample(clean, orig_sr=sr, target_sr= sr)          # same 4x oversampling as training
-        y = Pedalboard([effect])(up.astype(np.float32), sr)
-        y = librosa.resample(y, orig_sr= sr, target_sr=sr)
-        y = de.rms_match(y, clean)                                            # same loudness (RMS) as the clean clip
-        X.append(de.extract_features(y, sr))
-    X = np.array(X)
+        y = Pedalboard([effect])(clean.astype(np.float32), sr)
+        y = de.rms_match(y, clean)                      # same loudness as clean
+        feats.append(de.extract_features(y, sr))
+        mels.append(de.extract_mel(y, sr))
+    X, M = np.array(feats), np.stack(mels)
 
     for held_out in ["Clipping", "Distortion", "Asymmetric", "None"]:
         models = pickle.load(open(f"results/models_heldout_{held_out}.pkl", "rb"))
         for name, (model, scaler, param, val_score) in models.items():
-            pred = model.predict(scaler.transform(X))
+            if name == "cnn":
+                Xin = M                                  # (N, 64, T)
+            else:
+                Xin = X if scaler is None else scaler.transform(X)
+            pred = model.predict(Xin)
             rows.append({"effect": effect_name, "held_out": held_out, "model": name,
                          "percent_predicted_distorted": 100 * pred.mean()})
-
 results = pd.DataFrame(rows)
 results.to_csv("results/stress_test.csv", index=False)
 print(results.pivot_table(index="effect", columns="model", values="percent_predicted_distorted").round(1))

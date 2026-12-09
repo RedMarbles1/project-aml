@@ -2,11 +2,14 @@ import hashlib
 import os
 from glob import glob
 from pathlib import Path
+from typing import Any
+
 import pandas as pd
 import soundfile as sf
 import numpy as np
 import matplotlib.pyplot as plt
 from datasets import load_from_disk, load_dataset, concatenate_datasets, Audio
+from numpy import dtype, float64, floating, ndarray
 from tqdm import tqdm
 from pedalboard import Pedalboard, Distortion, Clipping
 import librosa
@@ -412,7 +415,7 @@ def extract_features(x, sr):
     ]
     return np.stack(features)
 
-def extract_mel(x, sr):
+def extract_mel(x: object, sr: object) -> floating[Any] | ndarray[tuple[Any, ...], dtype[float64]]:
     mel = librosa.feature.melspectrogram(y=x, sr=sr, n_fft=1024, hop_length=512, n_mels=64)
     mel_db = librosa.power_to_db(mel, ref=np.max, top_db=80)
     return ((mel_db + 80) / 80)

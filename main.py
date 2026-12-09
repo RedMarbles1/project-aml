@@ -278,21 +278,34 @@ def run_main():
                 X_train_fold, y_train_fold, X_val_fold, y_val_fold
             )
             for subset, test_mask in test_masks.items():
-                record_result(name, model, scaler, params, val_score, X_test[test_mask], y_test[test_mask], subset, test_mask)
+                record_result(name, model, scaler, params, val_score,
+                              X_test[test_mask], y_test[test_mask], subset, test_mask)
             trained_models[(held_out, name)] = (model, scaler)
             models[name] = (model, scaler, params, val_score)
-        pickle.dump(models, open(f"results/models_heldout_{held_out}.pkl", "wb"))   # for stress_test.py
-        if held_out == "None":   # final model for predict.py, chosen on validation
-            best = max(models, key=lambda m: models[m][3])
-            pickle.dump({"name": best, "model": models[best][0], "scaler": models[best][1]},
-                        open("results/final_model.pkl", "wb"))
 
-        model, scaler, params, val_score = cnn.run_cnn(
+        # --- CNN: mel spectrograms, not the 14-D features ---
+        cnn_model, cnn_scaler, cnn_params, cnn_val = cnn.run_cnn(
             train_mels[train_mask], y_train_fold,
             val_mels[val_mask], y_val_fold, held_out
         )
         for subset, test_mask in test_masks.items():
-            record_result("cnn", model, scaler, params, val_score, test_mels[test_mask], y_test[test_mask], subset, test_mask)
+            record_result("cnn", cnn_model, cnn_scaler, cnn_params, cnn_val,
+                          test_mels[test_mask], y_test[test_mask], subset, test_mask)
+
+        cnn_model.cpu()  # so the pickle loads without CUDA/MPS
+        trained_models[(held_out, "cnn")] = (cnn_model, cnn_scaler)
+        models["cnn"] = (cnn_model, cnn_scaler, cnn_params, cnn_val)
+
+        # serialise ALL FOUR models — previously done before the CNN existed
+        pickle.dump(models, open(f"results/models_heldout_{held_out}.pkl", "wb"))
+
+        if held_out == "None":
+            best = max(models, key=lambda m: models[m][3])  # val balanced accuracy
+            print("Final model selected on validation:", best)
+            pickle.dump({"name": best,
+                         "model": models[best][0],
+                         "scaler": models[best][1]},
+                        open("results/final_model.pkl", "wb"))
         trained_models[(held_out, "cnn")] = (model, scaler)
 
 

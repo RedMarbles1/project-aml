@@ -12,6 +12,7 @@ import data_extraction as de
 
 
 saved = pickle.load(open("results/final_model.pkl", "rb"))
+name, model, scaler = saved["name"], saved["model"], saved["scaler"]
 
 # Same preprocessing as the training data: mono, 16 kHz, DC removed, peak normalised, 5 s clips
 audio, sr = sf.read(sys.argv[1])
@@ -24,8 +25,13 @@ clips = de.generate_clips([{"audio": audio, "filename": sys.argv[1]}], de.TARGET
 
 predictions = []
 for clip in clips:
-    features = de.extract_features(clip["audio"], de.TARGET_SR).reshape(1, -1)
-    predictions.append(saved["model"].predict(saved["scaler"].transform(features))[0])
+    if name == "cnn":
+        x = de.extract_mel(clip["audio"], de.TARGET_SR)   # (1, 64, T)
+    else:
+        x = de.extract_features(clip["audio"], de.TARGET_SR).reshape(1, -1)
+        if scaler is not None:
+            x = scaler.transform(x)
+    predictions.append(model.predict(x)[0])
 
 print("Model:", saved["name"])
 print(sum(predictions), "of", len(predictions), "clips predicted distorted")

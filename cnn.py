@@ -13,7 +13,6 @@ MODEL = "cnn"
 LEARNING_RATES = [0.001, 0.0003]
 MAX_EPOCHS = 20
 BATCH_SIZE = 64
-SETTINGS_FILE = "models/cnn_settings.json"
 
 class CNN(nn.Module):
     def __init__(self):
